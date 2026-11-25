@@ -77,6 +77,7 @@ python -m venv .venv
 |---|---|
 | Trạm hợp nhất | `SortingStation\run_station.bat` |
 | Hướng dẫn vận hành từng bước | [`SortingStation/docs/HUONG_DAN_VAN_HANH.md`](SortingStation/docs/HUONG_DAN_VAN_HANH.md) |
+| Hướng dẫn cho người mới (cài đặt, bản đồ code, sửa code) | [`HUONG_DAN_NGUOI_MOI.md`](HUONG_DAN_NGUOI_MOI.md) |
 | GUI robot riêng | `cd robotarm-6-axis` rồi `..\.venv\Scripts\python.exe main.py` |
 | GUI Vision riêng | `cd Webcamandconveyor\too\MachineVision` rồi `..\..\..\.venv\Scripts\python.exe -m machine_vision.app --config config\default.yaml` |
 | Test SortingStation | `cd SortingStation` rồi `..\.venv\Scripts\python.exe -m pytest -q` |
