@@ -5,7 +5,7 @@ Ghép hai giao diện có sẵn thành **một ứng dụng PyQt6**:
 | Nguồn | Vị trí (giữ nguyên, không di chuyển) | Vai trò trong app chung |
 |---|---|---|
 | MachineVision (camera, QR, logo, tem, băng tải ESP32 UDP, chu trình tự động, gửi Supabase) | `..\Webcamandconveyor\too\MachineVision` | Trang Vận hành, tab Băng tải & camera |
-| GUI robot 6 trục AURA-6 (jog, MoveL, USB/LAN, lưu gốc) | `..\robotarm-6-axis` (bản chạy của `Changes\`) | Tab Robot |
+| GUI robot 6 trục AURA-6 (jog, MoveL, kết nối USB, lưu gốc; firmware hiện tắt LAN) | `..\robotarm-6-axis` (bản chạy của `Changes\`) | Tab Robot |
 | Digital twin toàn trạm + bộ tuần tự phân loại | `sorting_station\` | Tab Mô hình 3D, Phân loại & tư thế; mô hình thu gọn và thẻ Robot trên trang Vận hành |
 
 GUI robot chỉ sửa 1 chỗ trong `main.py` (đường dẫn URDF tuyệt đối, xem `logs\CHANGELOG.md`).

@@ -61,7 +61,7 @@ Không có camera, băng tải hay robot thì phần mềm vẫn mở được:
 | **Vận hành** | Màn hình chính khi chạy trạm: camera, nút chạy tự động, kết quả từng kiện, số liệu ca |
 | **Mô hình 3D** | Digital twin lớn: xoay (chuột trái), dịch (chuột phải), zoom (con lăn) |
 | **Băng tải & camera** | Chạy băng tải bằng tay, xem độ nét ảnh, lấy mẫu logo |
-| **Robot** | GUI robot gốc: jog từng khớp, kết nối USB/LAN, lưu gốc |
+| **Robot** | GUI robot gốc: jog từng khớp, kết nối USB, lưu gốc |
 | **Phân loại & tư thế** | Bảng tư thế gắp – thả, dạy tư thế, kiểm tra tầm với |
 
 **Chạy test** để chắc môi trường đã đúng:
@@ -106,9 +106,9 @@ Nhật ký mọi thay đổi, kèm lý do và kết quả test: `logs/CHANGELOG.
 |---|---|---|
 | ESP32 + W5500 băng tải | `192.168.2.100` | UDP 8120 (lệnh), 8121 (sự kiện) |
 | Laptop (card Ethernet nối băng tải) | `192.168.2.10`, mask `255.255.255.0` | |
-| Robot (nếu dùng LAN) | `192.168.1.177` | UDP 8888 |
+| Robot | **Chỉ nối USB**, Serial 115200 | |
 
-Băng tải và robot ở **hai subnet khác nhau**. Nếu chỉ có một card mạng, nên nối robot bằng **USB** (mặc định trong `station.yaml`).
+Firmware robot hiện tại tắt Ethernet (`USE_W5500 0` trong `robotarmver2.ino`), vì 2 chân SPI của W5500 (GPIO10, GPIO11) đã dùng để bật bơm hút và van. Vì vậy robot **không nối LAN được**, kể cả khi GUI vẫn hiện nút kết nối LAN. Giữ `robot.connection: "usb"` trong `station.yaml`. Muốn dùng lại LAN phải dời bơm và van sang chân khác, đặt `USE_W5500 1`, rồi nạp lại firmware.
 
 ### 5.2. Băng tải
 
@@ -119,7 +119,12 @@ Băng tải và robot ở **hai subnet khác nhau**. Nếu chỉ có một card 
 ### 5.3. Camera và robot
 
 - **Camera:** cắm webcam, rồi nhấn **Kết nối camera** ở trang Vận hành. Mỗi lần camera hoặc đèn bị xê dịch: lấy hết kiện khỏi băng, nhấn **Chụp nền trống**.
-- **Robot:** tab **Robot**, kết nối USB hoặc LAN, rồi **lưu gốc**. Chưa lưu gốc thì trạm không cho robot chạy chu trình. Lắp đặt lần đầu phải dạy tư thế gắp và thả ở tab **Phân loại & tư thế** (xem `SortingStation/README.md`, mục "Hiệu chuẩn trước khi chạy thật").
+- **Robot:** nạp firmware `robotarm-6-axis/robotarmver2/robotarmver2.ino` bằng Arduino IDE:
+  - Board *ESP32S3 Dev Module*, core esp32 3.3.x. USB CDC On Boot: Default, Flash 4 MB, PSRAM: Disabled.
+  - Thư viện *TMCStepper* và *Ethernet*. File vẫn khai báo Ethernet nên vẫn cần thư viện này để biên dịch.
+  - **Không nạp** các file `.ino` trong `robotarm-6-axis/tests/` hay `Changes/`. Đó là firmware thử từng động cơ hoặc bản cũ; firmware thử xung từng làm J4 tự quay khi nhận lệnh từ GUI.
+
+  Sau đó vào tab **Robot**, kết nối **USB**, rồi **lưu gốc**. Chưa lưu gốc thì trạm không cho robot chạy chu trình. Lắp đặt lần đầu phải dạy tư thế gắp và thả ở tab **Phân loại & tư thế** (xem `SortingStation/README.md`, mục "Hiệu chuẩn trước khi chạy thật").
 
 ### 5.4. Gửi kết quả lên web (Supabase)
 
@@ -150,7 +155,7 @@ Làm theo `SortingStation/docs/HUONG_DAN_VAN_HANH.md`. Tài liệu này có từ
 | `controller.host`, `controller.port` | như trên | Địa chỉ ESP32 băng tải |
 | `supabase.enabled`, `classification.local_test_mode` | như trên | Bật hoặc tắt tra đơn và gửi web |
 | `label_format: "A7"` | như trên | Khổ tem đang dùng (A7 hiện tại, hoặc A6) |
-| `robot.connection`, `robot.lan_ip` | `SortingStation/config/station.yaml` | Cách nối robot |
+| `robot.connection: "usb"` | `SortingStation/config/station.yaml` | Cách nối robot. Giữ `usb`: firmware hiện tại không có LAN (mục 5.1) |
 | `sorting.destination_map` | như trên | Sọt của đơn (1–5) thuộc thùng nào: Đồng bằng / Trung du / Lỗi |
 
 Sửa xong thì đóng phần mềm rồi mở lại.
