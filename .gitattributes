@@ -1,0 +1,4 @@
+# Keep every file byte-for-byte as committed (no CRLF/LF conversion).
+# Team members commit from Windows machines with core.autocrlf=true; without this,
+# CAD files (STEP) and sources would be silently rewritten on commit.
+* -text
