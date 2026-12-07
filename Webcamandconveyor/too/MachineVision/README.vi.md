@@ -12,6 +12,8 @@ Hệ thống thị giác máy kiểm tra kiện hàng trên băng tải: đọc 
 | Chế độ mặc định | Chạy tự động trên băng tải, gửi kết quả lên Supabase (cần file `.env`; thiếu thì tự chạy chế độ thử cục bộ) |
 | Trạng thái dự án | Prototype đã chạy trên băng tải thật ngày 25/11/2026 (52 ca ghi lại, phát lại 0 lỗi) |
 
+> 📘 **Người mới tiếp cận thị giác máy?** Đọc **[Quy trình xây dựng](docs/vi/QUY_TRINH_XAY_DUNG.md)**: từng bước thuật toán kèm hình từ băng tải thật. Video demo: [docs/media/demo.mp4](docs/media/demo.mp4).
+
 **Bắt đầu tại [Cài đặt và chạy](#3-cài-đặt-và-chạy).** Nếu đã mở được GUI, chuyển tới [Thử nghiệm Vision](#4-thử-nghiệm-vision) hoặc [Điều khiển băng tải](#5-điều-khiển-băng-tải-esp32).
 
 ## 1. Chức năng và phạm vi

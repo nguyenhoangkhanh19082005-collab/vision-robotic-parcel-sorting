@@ -77,11 +77,15 @@ E-commerce sorting centres route thousands of parcels to the right delivery line
 ## 🎬 Demo
 
 <!-- DEMO VIDEO: on github.com, edit this file and drag-and-drop an .mp4 (< 10 MB) of the real station onto the line below. GitHub uploads it and inserts a playable link. -->
-> 📹 **Real-world video:** _coming soon_
+> 📹 **Recorded run on the real belt** (camera footage + 3D twin replay): [watch the video](Webcamandconveyor/too/MachineVision/docs/media/demo.mp4) · 🤖 **Robot video:** _coming soon_
+
+<p align="center"><img src="Webcamandconveyor/too/MachineVision/docs/media/demo_cycle.gif" width="820" alt="Recorded run: station camera next to the 3D twin"></p>
 
 | Vision inspecting parcels on the real belt | Inspection steps on one label |
 |:---:|:---:|
 | <img src="docs/media/arrival_detection.gif" width="420"> | <img src="docs/media/inspection_steps.gif" width="420"> |
+| **Parcel slips past → belt reverses → PASS** | **Vision station twin (1:1 CAD)** |
+| <img src="Webcamandconveyor/too/MachineVision/docs/media/reverse_recovery.gif" width="420"> | <img src="Webcamandconveyor/too/MachineVision/docs/media/station_twin.png" width="420"> |
 | **Robot pick & place (inverse kinematics)** | **Full-station CAD model** |
 | <img src="robotarm-6-axis/docs/media/robot_chu_trinh_gap_tha.gif" width="420"> | <img src="robotarm-6-axis/assets/media/cad_tram_xoay_360.gif" width="420"> |
 
@@ -202,6 +206,7 @@ Want to know how each member uploads their part? See [docs/MEMBER_UPLOAD_GUIDE.m
 
 | Document | For |
 |---|---|
+| [How the vision system was built](Webcamandconveyor/too/MachineVision/docs/how-it-was-built.md) | Every vision algorithm explained step by step, with figures from the real belt |
 | [Beginner's guide](HUONG_DAN_NGUOI_MOI.md) *(Vietnamese)* | Setup, code map, how to modify the code |
 | [Station operation guide](SortingStation/docs/HUONG_DAN_VAN_HANH.md) *(Vietnamese)* | Running the real station step by step |
 | [Robot kinematics (PDF)](robotarm-6-axis/docs/Huong_dan_dong_hoc_robot_6_truc.pdf) *(Vietnamese)* | FK, IK, Jacobian, DH vs PoE |

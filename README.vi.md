@@ -51,7 +51,9 @@
 
 <!-- DEMO VIDEO: kéo thả file .mp4 (< 10 MB) quay robot thật vào ô soạn thảo README trên github.com,
      GitHub sẽ tạo link dạng https://github.com/user-attachments/assets/... — dán link đó vào dòng ngay dưới đây. -->
-> 📹 **Video chạy thật:** _(chèn video ở đây)_
+> 📹 **Lần chạy thật trên băng tải** (cảnh camera + mô hình 3D phát lại): [xem video](Webcamandconveyor/too/MachineVision/docs/media/demo.mp4) · 🤖 **Video robot:** _(sẽ bổ sung)_
+
+<p align="center"><img src="Webcamandconveyor/too/MachineVision/docs/media/demo_cycle.gif" width="820"></p>
 
 | Vision kiểm tra kiện trên băng thật | Các bước kiểm tra một tem |
 |---|---|
@@ -164,6 +166,7 @@ Muốn ghi kết quả lên web: tạo `Webcamandconveyor\too\MachineVision\.env
 
 | Tài liệu | Dành cho |
 |---|---|
+| [Quy trình xây dựng Vision](Webcamandconveyor/too/MachineVision/docs/vi/QUY_TRINH_XAY_DUNG.md) | Từng bước thuật toán Vision, kèm hình từ băng tải thật |
 | [Hướng dẫn cho người mới](HUONG_DAN_NGUOI_MOI.md) | Cài đặt, bản đồ code, cách sửa code |
 | [Hướng dẫn vận hành trạm](SortingStation/docs/HUONG_DAN_VAN_HANH.md) | Chạy trạm thật từng bước |
 | [Động học robot (PDF)](robotarm-6-axis/docs/Huong_dan_dong_hoc_robot_6_truc.pdf) | FK, IK, Jacobian, DH và PoE |
