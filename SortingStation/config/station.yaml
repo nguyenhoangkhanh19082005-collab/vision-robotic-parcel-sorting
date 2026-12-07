@@ -81,7 +81,7 @@ sorting:
   #   khi đó kiện được cảm biến dừng sẵn ở điểm gắp và robot gắp ngay, không chạy theo giờ.
   conveyor_ack_timeout_s: 2.0
   tick_ms: 40
-  home_joints_deg: [0, 0, 0, 0, 0, 0]
+  home_joints_deg: [0, 0, -10, 0, -10, 0]   # 25/11: = donghoc.HOME_JOINTS_DEG (cẳng tay ngẩng 10° so với Lưu Gốc)
   # 24/11/2026 (lần 3): home = tư thế thật (J2 cúi trước 12.5°, khóa ở đó = 0° mới). Đầu hút thẳng đứng đi trên cung
   #   z 57 → r 251 | z 87 → r 265 | z 117 → r 276 | z 157 → r 283 | z 183 → r 284 (max). Cho nghiêng ≤ 15° thì với tới
   #   khoảng r 250–320. X gắp = 250: mọi kiện cao 20–150 mm đều hút được (nghiêng 0.3–12°), vẫn trong mặt kiện (X 175–265).

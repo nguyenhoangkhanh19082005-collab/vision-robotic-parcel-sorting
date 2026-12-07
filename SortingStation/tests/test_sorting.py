@@ -123,7 +123,7 @@ def test_simulated_cycle_completes_and_counts_bin(qt_app, model, station_config)
     assert robot.tool_history == [1, 2, 0]
     assert cell.bin_counts["LOI"] == 1
     assert not robot.locked
-    assert np.allclose(robot.command, [0.0] * 6, atol=1e-6)  # về HOME
+    assert np.allclose(robot.command, station_config["sorting"]["home_joints_deg"], atol=1e-6)  # về HOME (cấu hình)
     # Nội suy không nhảy cóc: mỗi tick ≤ tốc độ * chu kỳ (+ sai số)
     steps = np.abs(np.diff(np.asarray(robot.sent), axis=0)).max()
     assert steps <= 30.0 * 0.04 * 1.6

@@ -204,12 +204,14 @@ class WorldClassRoboDKApp(QMainWindow):
             self.log_message("Chưa thấy cổng COM mới. Bạn có thể tự gõ cổng COM hoặc cắm USB rồi nhấn 'Quét'.", "WARNING")
 
     def handle_home_all(self):
-        for slider in self.sliders:
-            slider.setValue(0)
-        self.sync_system_pose()
-        if self.comm and self.comm.is_connected:
-            self.comm.send_pc_command([0.0] * 6, self.tool_state)
-        self.log_message("Lệnh MoveJ Home: Đã đưa toàn bộ 6 khớp về vị trí 0°", "INFO")
+        # 25/11/2026: HOME = donghoc.HOME_JOINTS_DEG (J3, J5 −10° so với tư thế Lưu Gốc), không còn là toàn 0°.
+        try:
+            from donghoc import HOME_JOINTS_DEG as home
+        except ImportError:
+            home = [0.0] * 6
+        self._set_joints_exact(home)
+        self.flush_exact()
+        self.log_message(f"Lệnh MoveJ Home: {[round(v, 1) for v in home]}", "INFO")
 
     def toggle_connection(self):
         """Kết nối / Ngắt kết nối thông minh (hỗ trợ cả USB Serial và Ethernet LAN)."""

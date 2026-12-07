@@ -471,3 +471,28 @@
   vát mép trên phía trong dẫn kiện. In 4 cái/sọt. Part `assets/sot_fomex/` (hiểu nhầm) để lại, chưa xóa.
 
 - 2026-11-25: đã xóa `assets/sot_fomex/` và `src/cad/tao_goc_sot_fomex.py` (người dùng đồng ý).
+
+## 2026-11-25 — developer — HOME nâng cẳng tay 10°; xuất lại STEP toàn trạm
+- `donghoc.py`: `HOME_JOINTS_DEG = [0, 0, -10, 0, -10, 0]` (q=0 vẫn là tư thế Lưu Gốc; J5 −10 bù để đầu hút vẫn chúc xuống).
+- `main.py` `handle_home_all`: đi tới HOME_JOINTS_DEG (trước: toàn 0°). Bản trước: `.tmp/main_truoc_home_25_11.py`.
+- `SortingStation/config/station.yaml` sorting.home_joints_deg = [0,0,-10,0,-10,0]; `tests/test_sorting.py` so HOME theo cấu hình. pytest 22/22.
+- STEP toàn trạm xuất lại ở tư thế HOME mới (bước 2 → 3 → 4). STEP cũ: `.tmp/Tram_phan_loai_tong_24_11.step`.
+
+## 2026-11-25 — developer — Tài liệu hướng dẫn động học (ôn vấn đáp)
+- Viết tài liệu động học cho người mới (PoE từ CAD, Jacobian, IK DLS + IK ưu tiên 2 cấp khi khóa J2, DH/Pieper để so sánh, firmware bước/độ, đồng bộ khớp, profile hình thang, câu hỏi vấn đáp). Số liệu tính lại từ code.
+- File: `docs/Huong_dan_dong_hoc_robot_6_truc.pdf` (13 trang), nguồn `docs/huong_dan_dong_hoc/huong_dan_dong_hoc.html`, hình `hinh_tu_the.png`, `hinh_vung_voi.png`, script `tinh_so_lieu_va_hinh.py`. Không đổi code.
+
+## 2026-11-25 — developer — Tài liệu hướng dẫn firmware (người mới)
+- Tài liệu firmware robotarmver2.ino, trọng tâm chuyển động: moveSynchronized (khóa J2, kẹp J3, bước tuyệt đối, đồng bộ t_sync), ProfileTask hình thang √(2ad), ISR DDA 40 kHz; kèm TMC2209, gói tin CRC16, lệnh $, Flash, nạp an toàn, lỗi thường gặp, câu hỏi vấn đáp.
+- File: `docs/Huong_dan_firmware_robot_6_truc.pdf` (14 trang), nguồn `docs/huong_dan_firmware/huong_dan_firmware.html`, hình `hinh_dong_bo_khop.png`, `hinh_profile_hinh_thang.png`, `hinh_dda_xung.png`, script mô phỏng `mo_phong_chuyen_dong.py`. Không đổi firmware.
+
+## 2026-11-29 — developer — Chia gói upload repo nhóm + ảnh động README
+- Chia mã nguồn 3 dự án thành 4 gói theo thành viên (+ gói khởi tạo) tại `E:\UDMT\_github\repo_nhom\` (giữ nguyên đường dẫn repo, đã thay ID Supabase, kiểm tra không lộ key, không file > 100 MB, không file bị .gitignore chặn, link README đều đúng). Hướng dẫn `HUONG_DAN_UPLOAD_CHO_NHOM.pdf`, zip từng người trong `_zip_gui_thanh_vien/`.
+- Viết mới README robot (động học + firmware, thay README cũ ghi DH/Pieper/W5500), README CAD, README điện – điện tử, README web, README chính repo.
+- Mới: `src/cad/tao_gif_robot_va_tram.py` (GIF robot gắp thả theo IK + CAD trạm xoay 360°, render offscreen).
+- Script chia gói: `.tmp/scripts/chia_goi_repo_nhom.py`.
+
+## 2026-11-29 (2) — developer — Tư thế trưng bày cho ảnh CAD / file STEP toàn trạm
+- Người dùng: ở HOME, cánh tay dính vào đèn ring trong twin và file 3D (đo: khe hở 0.1 mm, vị trí đèn là ước lượng). Chọn tư thế trưng bày [50, 0, −40, 0, −40, 0] (quét 30 tư thế, cách thiết bị gần nhất ≈ 43 mm, trong giới hạn khớp: J5 ≥ −42°). HOME thật (`donghoc.HOME_JOINTS_DEG`, station.yaml) KHÔNG đổi.
+- Xuất lại `assets/CAD_tram_tong/Tram_phan_loai_tong.step` (124.3 MB) + `.step.zip` (24.1 MB) + `tram_phan_loai_tong.png` + `ket_qua.txt` ở tư thế này. Bản 25/11 (HOME) cất ở `.tmp/Tram_phan_loai_tong_25_11_home.step(.zip)`, `.tmp/tram_phan_loai_tong_25_11_home.png`. Log `.tmp/xuat_tram_29_11.log`.
+- `src/cad/tao_gif_robot_va_tram.py`: hằng `SHOWCASE_DEG` cho GIF CAD 360°, camera lùi xa hơn.

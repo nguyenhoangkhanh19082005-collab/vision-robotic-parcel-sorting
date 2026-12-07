@@ -1,5 +1,13 @@
 # CHANGELOG — SortingStation
 
+## 2026-11-25 — developer (đóng gói GUI trạm thành .exe)
+- Mới `packaging/tram_launcher.py`: launcher cho PyInstaller. .exe chứa Python và thư viện; mã nguồn,
+  config, tư thế dạy, `.env` và log vẫn đọc/ghi tại `E:\UDMT` (tìm thư mục SortingStation từ vị trí .exe
+  hoặc biến `UDMT_STATION_ROOT`). Lỗi khởi động hiện hộp thoại và ghi `logs/launcher_error.log`.
+- Mới `packaging/build_exe.bat`: đóng gói onedir ra `E:\UDMT\_exe\TramPhanLoai\TramPhanLoai.exe`;
+  file tạm ở `E:\UDMT\.tmp`. Chỉ cần chạy lại khi thêm thư viện mới.
+- Cài `pyinstaller` vào `E:\UDMT\.venv`.
+
 ## 2026-11-25 — developer (gửi kết quả lên web + giao diện một màn hình)
 - `sorting_station/app.py`: tạo `build_reporter` và truyền vào cửa sổ, đóng khi thoát. Trước bản này
   `run_station.bat` không gửi kết quả nào lên Supabase.
@@ -109,3 +117,15 @@
 - Người dùng tự dạy vị trí thùng bằng nút "GHI TƯ THẾ ROBOT HIỆN TẠI" (lưu `config/taught_poses.json`, ưu tiên hơn drop_xyz_mm).
 - `sorting_station/sorting.py` `plan_cycle`: nếu tư thế thùng ĐÃ DẠY không lên được +approach_height_mm (J2 khóa, rìa tầm với)
   thì thả ngay tại tư thế dạy thay vì báo lỗi hủy chu trình. pytest đạt.
+
+## 2026-11-25 — developer — HOME nâng cẳng tay 10°; xuất lại STEP toàn trạm
+- `donghoc.py`: `HOME_JOINTS_DEG = [0, 0, -10, 0, -10, 0]` (q=0 vẫn là tư thế Lưu Gốc; J5 −10 bù để đầu hút vẫn chúc xuống).
+- `main.py` `handle_home_all`: đi tới HOME_JOINTS_DEG (trước: toàn 0°). Bản trước: `.tmp/main_truoc_home_25_11.py`.
+- `SortingStation/config/station.yaml` sorting.home_joints_deg = [0,0,-10,0,-10,0]; `tests/test_sorting.py` so HOME theo cấu hình. pytest 22/22.
+- STEP toàn trạm xuất lại ở tư thế HOME mới (bước 2 → 3 → 4). STEP cũ: `.tmp/Tram_phan_loai_tong_24_11.step`.
+
+## 2026-11-29 — developer — Script quay ảnh động README
+- Mới: `scripts/quay_gif_demo.py` mở GUI trạm ở chế độ mô phỏng, chạy 2 chu trình (PASS → Đồng bằng ở tab Mô hình 3D, REJECT → Lỗi ở tab Vận hành), xuất GIF + ảnh 5 tab. Đã chạy: chu trình DONE 32 s và 23 s.
+
+## 2026-11-29 (2) — developer — GIF dùng tư thế nghỉ không chạm đèn ring
+- `scripts/quay_gif_demo.py`: khi quay, chu trình bắt đầu/kết thúc ở `SHOWCASE_DEG = [50, 0, −40, 0, −40, 0]` (chỉ trong bộ nhớ, không đổi station.yaml / taught_poses). Lần đầu thử J5 −50 bị FAULT "vượt giới hạn khớp" → sửa −40. Đã chạy lại: 2 chu trình DONE.
