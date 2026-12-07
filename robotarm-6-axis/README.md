@@ -1,135 +1,138 @@
-# Cánh tay robot 6 trục: động học và firmware
+<p align="right"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
+
+# 6-Axis Robot Arm — Kinematics & Firmware
 
 <p align="center">
-  <img src="docs/media/robot_chu_trinh_gap_tha.gif" width="760" alt="Robot chạy một chu trình gắp thả, góc khớp tính bằng động học nghịch">
+  <img src="docs/media/robot_chu_trinh_gap_tha.gif" width="760" alt="Robot running a pick-and-place cycle computed by inverse kinematics">
+  <br><sub>One pick-and-place cycle computed by inverse kinematics. The blue line is the gripper path; joint angles are shown top-left.</sub>
 </p>
-<p align="center"><i>Một chu trình gắp thả tính bằng động học nghịch. Đường xanh là vệt đầu hút, góc 6 khớp hiện ở góc trái.</i></p>
 
-![ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-E7352C?logo=espressif&logoColor=white)
-![FreeRTOS](https://img.shields.io/badge/RTOS-FreeRTOS-2E8B57)
-![TMC2209](https://img.shields.io/badge/Driver-TMC2209-6A5ACD)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![Kinematics](https://img.shields.io/badge/Kinematics-PoE%20%2B%20DLS-F59E0B)
+<p align="center">
+  <img src="https://img.shields.io/badge/MCU-ESP32--S3-E7352C?logo=espressif&logoColor=white" alt="ESP32-S3">
+  <img src="https://img.shields.io/badge/RTOS-FreeRTOS-2E8B57" alt="FreeRTOS">
+  <img src="https://img.shields.io/badge/Driver-TMC2209-6A5ACD" alt="TMC2209">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Kinematics-PoE%20%2B%20DLS-F59E0B" alt="Kinematics">
+</p>
 
-Thư mục này chứa **bộ não chuyển động** của cánh tay robot in 3D:
-- **Động học** (Python, chạy trên máy tính): đổi giữa "6 góc khớp" và "vị trí đầu hút".
-- **Firmware** (C++, chạy trên ESP32-S3): đổi góc khớp thành xung cho 6 động cơ bước và tạo chuyển động mượt.
+This folder holds the **motion brain** of the 3D-printed robot arm:
+- **Kinematics** (Python, runs on the PC) – converts between "six joint angles" and "where the gripper is".
+- **Firmware** (C++, runs on an ESP32-S3) – turns joint angles into step pulses for six stepper motors with smooth, synchronised motion.
 
-> **Phụ trách:** Thành viên 2 (động học và firmware). Phần CAD do Thành viên 1, giao diện điều khiển do Thành viên 4. Xem [README gốc](../README.md).
+> **Owner:** Member 2 (kinematics & firmware). CAD belongs to Member 1, the control GUI to Member 4. See the [main README](../README.md).
 
-## Mục lục
-1. [Robot trong 30 giây](#1-robot-trong-30-giây)
-2. [Động học](#2-động-học)
-3. [Firmware và chuyển động](#3-firmware-và-chuyển-động)
-4. [Nạp firmware và chạy thử](#4-nạp-firmware-và-chạy-thử)
-5. [Cấu trúc thư mục](#5-cấu-trúc-thư-mục)
-6. [Tài liệu chi tiết](#6-tài-liệu-chi-tiết)
-7. [Giới hạn đã biết](#7-giới-hạn-đã-biết)
+## Table of contents
+1. [The robot in 30 seconds](#1-the-robot-in-30-seconds)
+2. [Kinematics](#2-kinematics)
+3. [Firmware and motion](#3-firmware-and-motion)
+4. [Flashing and first run](#4-flashing-and-first-run)
+5. [Folder map](#5-folder-map)
+6. [Detailed guides](#6-detailed-guides)
+7. [Known limitations](#7-known-limitations)
 
-## 1. Robot trong 30 giây
+## 1. The robot in 30 seconds
 
-| Khớp | Vai trò | Động cơ và truyền động | Bước/độ |
+| Joint | Function | Motor & transmission | Steps / degree |
 |---|---|---|---|
-| J1 | Xoay đế | NEMA17 + hộp số 1:27 + đai ×3 | 360 |
-| J2 | Vai | NEMA17 + 1:27 + đai ×4 (**khóa cứng ở 0°**) | 480 |
-| J3 | Khuỷu | NEMA17 + 1:27 + đai ×3 | 360 |
-| J4 | Xoay cẳng tay | 17HS13 + hộp số 5.18 | 46 |
-| J5 | Gập cổ tay | 17PM + đai 2.5 | 22 |
-| J6 | Xoay giác hút | 17HS3401 trực tiếp | 8.9 |
+| J1 | Base rotation | NEMA17 + 1:27 gearbox + ×3 belt | 360 |
+| J2 | Shoulder | NEMA17 + 1:27 + ×4 belt (**hard-locked at 0°**) | 480 |
+| J3 | Elbow | NEMA17 + 1:27 + ×3 belt | 360 |
+| J4 | Forearm roll | 17HS13 + 5.18 gearbox | 46 |
+| J5 | Wrist pitch | 17PM + ×2.5 belt | 22 |
+| J6 | Gripper roll | 17HS3401, direct drive | 8.9 |
 
-Đầu công tác là **giác hút chân không**: bơm và van điều khiển qua module L298N.
+The end effector is a **vacuum cup**; pump and valve are switched through an L298N module.
 
-## 2. Động học
+## 2. Kinematics
 
-> **Người mới đọc trước:**
-> - *Động học thuận (FK)*: biết 6 góc khớp, tính vị trí đầu hút.
-> - *Động học nghịch (IK)*: biết điểm cần tới, tìm 6 góc khớp.
+> **For beginners:** *forward kinematics (FK)* computes the gripper position from the six joint angles; *inverse kinematics (IK)* finds the joint angles that put the gripper at a target point.
 
 ```mermaid
 flowchart LR
-    STEP[File CAD STEP] -->|src/cad/tinh_dong_hoc_tu_step.py| G[dong_hoc_step.py<br/>điểm + trục 6 khớp]
+    STEP[CAD STEP assembly] -->|src/cad/tinh_dong_hoc_tu_step.py| G[dong_hoc_step.py<br/>6 joint points + axes]
     G --> FK[FK: Product of Exponentials]
-    G --> J[Jacobian 6×6]
-    J --> IK[IK: Damped Least Squares<br/>ưu tiên 2 cấp khi khóa J2]
-    FK --> TW[Digital twin 3D]
-    IK --> CMD[6 góc khớp → firmware]
+    G --> J[6×6 Jacobian]
+    J --> IK[IK: Damped Least Squares<br/>2-level priority with J2 locked]
+    FK --> TW[3D digital twin]
+    IK --> CMD[6 joint angles → firmware]
 ```
 
-**Lấy hình học từ CAD.** Script đọc file lắp ráp STEP và tìm trục quay của từng khớp (ổ bi, puly, trục động cơ). Mỗi khớp được mô tả bằng một điểm và một hướng trục. Không phải đo tay.
+**Geometry straight from CAD.** A script reads the STEP assembly and finds the rotation axis of every joint (bearings, pulleys, motor shafts). Each joint is described by one point and one axis direction – no hand measurement.
 
-**Động học thuận (PoE).**
+**Forward kinematics (PoE).**
 
 $$T(q) = e^{[S_1]q_1}\,e^{[S_2]q_2}\cdots e^{[S_6]q_6}\,M$$
 
-Mỗi thừa số là phép quay quanh trục khớp (công thức Rodrigues). M là tư thế đầu hút khi mọi góc bằng 0. Cùng các ma trận này dùng để vẽ digital twin, nên **mô hình 3D và tính toán luôn trùng nhau**.
+Each factor is a rotation about a joint axis (Rodrigues' formula); *M* is the gripper pose with all angles at zero. The same matrices place the meshes of the digital twin, so **the 3D model and the maths always agree**.
 
-**Động học nghịch (DLS).** Lặp `Δq = Jᵀ(JJᵀ + λ²I)⁻¹·e` với λ = 0.02 cho tới khi sai số nhỏ hơn 0.5 mm.
-- Vì **J2 bị khóa** (đai J2 từng đứt), chỉ còn J1, J3, J4, J5 để định vị đầu hút.
-- Thuật toán ưu tiên **vị trí đúng tuyệt đối**. Đầu hút gần thẳng đứng nhất có thể, nhưng được nghiêng tối đa 15° (chiếu vào không gian null của Jacobian vị trí).
+**Inverse kinematics (DLS).** Iterate `Δq = Jᵀ(JJᵀ + λ²I)⁻¹·e` with λ = 0.02 until the error is below 0.5 mm.
+- Because **J2 is locked** (its belt broke), only J1, J3, J4 and J5 can place the gripper.
+- The solver therefore enforces **position exactly** and keeps the cup as vertical as possible within a 15° tilt, by projecting the orientation task into the null space of the position Jacobian.
 
-| Điểm của trạm | Đích (mm) | Nghiệm J1, J3, J5 (°) | Nghiêng | Sai số FK(IK) |
+| Station target | Goal (mm) | Solution J1, J3, J5 (°) | Tilt | FK(IK) error |
 |---|---|---|---|---|
-| Gắp kiện | (250, 0, 87) | 0, −2.4, −4.6 | 5.2° | 0.000 mm |
-| Thùng Đồng bằng | (100, 255, 140) | 68.6, −15.1, −14.5 | 2.3° | 0.000 mm |
-| Thùng Lỗi | (220, 170, 150) | 37.7, −17.5, −15.9 | 1.5° | 0.000 mm |
+| Pick parcel | (250, 0, 87) | 0, −2.4, −4.6 | 5.2° | 0.000 mm |
+| Red River Delta bin | (100, 255, 140) | 68.6, −15.1, −14.5 | 2.3° | 0.000 mm |
+| Reject bin | (220, 170, 150) | 37.7, −17.5, −15.9 | 1.5° | 0.000 mm |
 
-**Vì sao không dùng DH + Pieper?** Nhóm có lập (xem `donghoc.py`). Nhưng robot in 3D có trục lệch nhau 7–12 mm, tư thế 0 của bảng DH lý tưởng đặt đầu hút dưới mặt đế, và J2 bị khóa nên Pieper không còn công thức đóng. Chi tiết trong [tài liệu động học](docs/Huong_dan_dong_hoc_robot_6_truc.pdf).
+**Why not DH + Pieper?** We built that model too (see `donghoc.py`). But the printed arm has 7–12 mm axis offsets, the ideal DH zero pose puts the gripper below the base, and with J2 locked Pieper's closed-form solution no longer applies. Details in the [kinematics guide](docs/Huong_dan_dong_hoc_robot_6_truc.pdf) *(Vietnamese)*.
 
-## 3. Firmware và chuyển động
+## 3. Firmware and motion
 
-<p align="center"><img src="docs/huong_dan_firmware/hinh_profile_hinh_thang.png" width="760" alt="Profile vận tốc hình thang của firmware"></p>
+<p align="center"><img src="docs/huong_dan_firmware/hinh_profile_hinh_thang.png" width="760" alt="Trapezoidal velocity profile generated by the firmware"></p>
 
-Đường đi của một lệnh, từ máy tính tới trục động cơ:
+The path of one command from the PC to the motor shaft:
 
 ```mermaid
 flowchart LR
-    PC[PC gửi 6 góc<br/>gói 30 byte + CRC16] --> L[loop: kiểm CRC]
+    PC[PC sends 6 angles<br/>30-byte packet + CRC16] --> L[loop: CRC check]
     L --> M["MotorTask 5 ms<br/>moveSynchronized()"]
-    M --> P[ProfileTask 1 kHz<br/>vận tốc hình thang]
-    P --> I[Ngắt timer 40 kHz<br/>phát xung STEP]
-    I --> D[TMC2209 → động cơ]
+    M --> P[ProfileTask 1 kHz<br/>trapezoidal velocity]
+    P --> I[Timer ISR 40 kHz<br/>STEP pulses]
+    I --> D[TMC2209 → motor]
 ```
 
-| Tầng | Việc làm |
+| Layer | Job |
 |---|---|
-| `moveSynchronized()` | Khóa J2, kẹp J3 trong [−220°, 20°], đổi góc sang **bước tuyệt đối**, chọn tốc độ để 6 khớp về đích cùng lúc |
-| `ProfileTask` | `v = min(v_max, √(2·a·d))`: tăng tốc đều, chạy đều, phanh đúng tại đích, nên không mất bước |
-| `onStepTimer` | Bộ tích lũy pha (DDA) phát xung cho cả 6 khớp trong cùng một ngắt |
-| TMC2209 (UART) | Dòng từng khớp, dòng giữ, vi bước, giám sát quá nhiệt và hở cuộn |
+| `moveSynchronized()` | Locks J2, clamps J3 to [−220°, 20°], converts angles to **absolute steps**, sets each joint's speed so all six arrive together |
+| `ProfileTask` | `v = min(v_max, √(2·a·d))`: accelerate, cruise, brake exactly at the target – no lost steps |
+| `onStepTimer` | Phase-accumulator (DDA) pulse generation for all six joints in one interrupt |
+| TMC2209 (UART) | Per-joint run/hold current, microstepping, over-temperature and open-coil monitoring |
 
-<p align="center"><img src="docs/huong_dan_firmware/hinh_dong_bo_khop.png" width="700" alt="Các khớp chạy đồng bộ"></p>
+<p align="center"><img src="docs/huong_dan_firmware/hinh_dong_bo_khop.png" width="700" alt="Joints moving in sync"></p>
 
-## 4. Nạp firmware và chạy thử
+## 4. Flashing and first run
 
-1. Arduino IDE, chọn board **ESP32S3 Dev Module**, cài thư viện **TMCStepper**.
-2. Mở `robotarmver2/robotarmver2.ino`, rồi Upload. Bản đã biên dịch sẵn nằm trong `robotarmver2/firmware_xuat/`.
-3. Mở Serial Monitor (115200). Kiểm tra 6 driver báo `OK` và vi bước đúng `8/8/8/16/16/16`.
-4. Đặt robot về **tư thế gốc**, mở GUI (`python main.py`), kết nối USB, bấm **Lưu Gốc**.
-5. Thử từng khớp ±5°. Sai chiều thì gõ `$D <khớp> -1`, rồi `$S` để lưu.
+1. Arduino IDE, board **ESP32S3 Dev Module**, install the **TMCStepper** library.
+2. Open `robotarmver2/robotarmver2.ino` → Upload. Pre-built binaries live in `robotarmver2/firmware_xuat/`.
+3. Serial Monitor at 115200: all six drivers must report `OK` and microsteps `8/8/8/16/16/16`.
+4. Put the robot in its **zero pose**, open the GUI (`python main.py`), connect over USB, press **Save Zero**.
+5. Jog each joint ±5°. Wrong direction → `$D <joint> -1`, then `$S` to save.
 
-> ⚠️ **An toàn:** luôn để tay gần công tắc nguồn 24 V. Không sửa `J2_HARD_LOCK`, `J2_CURRENT_MAX_MA`, `J3_MIN/MAX_DEG` nếu chưa đọc [tài liệu firmware](docs/Huong_dan_firmware_robot_6_truc.pdf).
+> [!WARNING]
+> Keep a hand on the 24 V switch. Do not change `J2_HARD_LOCK`, `J2_CURRENT_MAX_MA` or `J3_MIN/MAX_DEG` without reading the [firmware guide](docs/Huong_dan_firmware_robot_6_truc.pdf).
 
-Lệnh hiệu chỉnh qua Serial: `$P` (xem), `$K j tỉ_số`, `$D j ±1`, `$I j mA`, `$S` (lưu), `$R` (về mặc định), `?` (trạng thái driver).
+Serial calibration commands: `$P` (print), `$K j ratio`, `$D j ±1`, `$I j mA`, `$S` (save), `$R` (reset to defaults), `?` (driver status).
 
-## 5. Cấu trúc thư mục
+## 5. Folder map
 
-| Đường dẫn | Nội dung | Người phụ trách |
+| Path | Content | Owner |
 |---|---|---|
-| `kinematics_poe.py` | FK PoE, Jacobian, IK DLS, IK khi khóa khớp | TV2 |
-| `dong_hoc_step.py` | Điểm + trục khớp (tự sinh từ CAD) | TV2 |
-| `donghoc.py` | Bảng DH, IK Pieper (tham khảo), giới hạn khớp, HOME | TV2 |
-| `robotarmver2/` | Firmware ESP32-S3 và các bản `.bin` đã biên dịch | TV2 |
-| `tests/` | Sketch thử từng động cơ, `hieu_chinh_khop.py` | TV2 |
-| `docs/` | Tài liệu động học và firmware (PDF + nguồn HTML) | TV2 |
-| `assets/`, `src/cad/`, `Roboter.STEP` | Toàn bộ CAD in 3D | TV1 |
-| `main.py`, `uis/`, `robot_simulation.py`, `communication.py` | GUI điều khiển, digital twin, giao tiếp USB | TV4 |
+| `kinematics_poe.py` | PoE FK, Jacobian, DLS IK, IK with locked joints | Member 2 |
+| `dong_hoc_step.py` | Joint points + axes (generated from CAD) | Member 2 |
+| `donghoc.py` | DH table, Pieper IK (reference), joint limits, HOME | Member 2 |
+| `robotarmver2/` | ESP32-S3 firmware and compiled `.bin` files | Member 2 |
+| `tests/` | Per-motor test sketches, `hieu_chinh_khop.py` calibration | Member 2 |
+| `docs/` | Kinematics and firmware guides (PDF + HTML source) | Member 2 |
+| `assets/`, `src/cad/`, `Roboter.STEP` | All 3D-printed CAD | Member 1 |
+| `main.py`, `uis/`, `robot_simulation.py`, `communication.py` | Control GUI, digital twin, USB communication | Member 4 |
 
-## 6. Tài liệu chi tiết
-- 📘 [Hướng dẫn động học cho người mới (PDF, 13 trang)](docs/Huong_dan_dong_hoc_robot_6_truc.pdf)
-- 📗 [Hướng dẫn firmware, trọng tâm chuyển động (PDF, 14 trang)](docs/Huong_dan_firmware_robot_6_truc.pdf)
-- 📝 [Nhật ký thay đổi](logs/CHANGELOG.md)
+## 6. Detailed guides
+- 📘 [Kinematics for beginners (PDF, 13 pages)](docs/Huong_dan_dong_hoc_robot_6_truc.pdf) *(Vietnamese)*
+- 📗 [Firmware & motion control (PDF, 14 pages)](docs/Huong_dan_firmware_robot_6_truc.pdf) *(Vietnamese)*
+- 📝 [Changelog](logs/CHANGELOG.md)
 
-## 7. Giới hạn đã biết
-- **Vòng hở:** không có encoder. Mất bước thì phần mềm không biết. Hướng phát triển: encoder AS5600/MT6701 hoặc động cơ servo bước.
-- **J2 khóa:** vùng làm việc thu lại thành một dải. Đầu hút nghiêng tới 15° ở rìa.
-- Tỉ số đai J1–J3 ước lượng từ CAD. Nên đếm răng hoặc chạy `tests/hieu_chinh_khop.py` để hiệu chỉnh.
+## 7. Known limitations
+- **Open loop:** no encoders, so a missed step goes unnoticed. Next step: AS5600/MT6701 encoders or closed-loop stepper servos.
+- **J2 locked:** the workspace shrinks to a band; the cup tilts up to 15° at its edges.
+- J1–J3 belt ratios are estimated from CAD; count the teeth or run `tests/hieu_chinh_khop.py` to calibrate.
