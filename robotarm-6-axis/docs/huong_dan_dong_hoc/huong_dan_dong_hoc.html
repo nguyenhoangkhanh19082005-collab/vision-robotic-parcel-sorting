@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hướng dẫn động học robot 6 trục</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.6pt; line-height: 1.5; color: #1b1f24; }
+  h1 { font-size: 21pt; margin: 0 0 4px; color: #123c7a; }
+  h2 { font-size: 14.5pt; color: #123c7a; border-bottom: 2px solid #123c7a; padding-bottom: 3px; margin-top: 22px; page-break-after: avoid; }
+  h3 { font-size: 11.8pt; color: #1f5fbf; margin: 14px 0 4px; page-break-after: avoid; }
+  p { margin: 5px 0; }
+  .sub { color: #555; font-size: 10.5pt; }
+  .box { border: 1px solid #c8d3e6; background: #f3f6fb; border-radius: 6px; padding: 8px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .key { border-left: 4px solid #e0a100; background: #fff8e6; padding: 6px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .say { border-left: 4px solid #26a269; background: #eef8f1; padding: 6px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .f { font-family: "Cambria Math", "Cambria", "Times New Roman", serif; font-size: 12pt; text-align: center; margin: 8px 0; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9.6pt; background: #eef1f5; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 9pt; background: #f4f5f7; border: 1px solid #dde1e6; padding: 7px 10px; border-radius: 5px; white-space: pre-wrap; page-break-inside: avoid; margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 9.8pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #c3cad4; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #e4eaf4; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  img { display: block; margin: 6px auto; }
+  .cap { text-align: center; font-size: 9.4pt; color: #555; margin-top: -2px; }
+  .flow { display: flex; gap: 6px; align-items: stretch; margin: 8px 0; page-break-inside: avoid; }
+  .flow div { flex: 1; border: 1px solid #9fb3d6; background: #eef3fb; border-radius: 6px; padding: 5px 6px; font-size: 9.3pt; text-align: center; }
+  .flow span { align-self: center; color: #123c7a; font-weight: bold; }
+  .pb { page-break-before: always; }
+  ol, ul { margin: 4px 0 4px 20px; padding: 0; }
+  li { margin: 2px 0; }
+  .toc li { margin: 0; }
+  .qa h3 { color: #8a3b00; }
+</style>
+</head>
+<body>
+
+<h1>Hướng dẫn phần ĐỘNG HỌC – Robot 6 trục phân loại kiện hàng</h1>
+<p class="sub">Tài liệu ôn tập cho buổi vấn đáp. Viết cho người mới tiếp cận, bám sát code thật của dự án
+(<code>kinematics_poe.py</code>, <code>dong_hoc_step.py</code>, <code>src/cad/tinh_dong_hoc_tu_step.py</code>, <code>donghoc.py</code>,
+<code>main.py</code>, firmware <code>robotarmver2.ino</code>). Mọi con số trong tài liệu đều được tính lại từ code ngày 25/11/2026
+(script <code>docs/huong_dan_dong_hoc/tinh_so_lieu_va_hinh.py</code>).</p>
+
+<div class="box">
+<b>Đọc nhanh trong 1 phút</b>
+<ul>
+<li>Robot có 6 khớp quay J1 đến J6. Mỗi khớp do một động cơ bước điều khiển qua driver TMC2209 và vi điều khiển ESP32-S3.</li>
+<li><b>Động học thuận (FK)</b>: biết 6 góc khớp thì tính ra vị trí và hướng của đầu hút (TCP). Dự án dùng phương pháp <b>Product of Exponentials (PoE)</b> với trục khớp đo trực tiếp từ file CAD STEP.</li>
+<li><b>Động học nghịch (IK)</b>: biết điểm cần tới (x, y, z) thì tìm 6 góc khớp. Dự án dùng <b>IK số Damped Least Squares (DLS)</b> dựa trên ma trận Jacobian. Vì J2 bị khóa cứng nên dùng thêm <b>IK ưu tiên 2 cấp</b> (vị trí trước, hướng đầu hút sau).</li>
+<li><b>Firmware</b> chỉ nhận góc khớp (độ), đổi sang số bước động cơ: <code>bước = round(góc × bước/độ)</code>. Sau đó nó chạy các khớp đồng bộ theo profile hình thang vận tốc.</li>
+</ul>
+</div>
+
+<h3>Mục lục</h3>
+<ol class="toc">
+<li>Bức tranh tổng thể: ai tính gì</li>
+<li>Khái niệm nền tảng</li>
+<li>Mô hình hình học lấy từ CAD và tư thế 0</li>
+<li>Động học thuận bằng PoE</li>
+<li>Ma trận Jacobian</li>
+<li>Động học nghịch: DLS và IK khi J2 bị khóa</li>
+<li>Phương pháp DH và Pieper (code cũ, để so sánh)</li>
+<li>Giới hạn khớp, điểm kỳ dị, vùng làm việc</li>
+<li>Firmware: từ góc khớp đến xung động cơ</li>
+<li>Một chu trình gắp thả và chế độ Record</li>
+<li>Hạn chế và hướng phát triển</li>
+<li>Câu hỏi giảng viên hay hỏi và gợi ý trả lời</li>
+<li>Bảng tra file code</li>
+</ol>
+
+<h2>1. Bức tranh tổng thể: ai tính gì</h2>
+<div class="flow">
+  <div><b>Camera + Vision</b><br>đọc nhãn, quyết định thùng</div><span>→</span>
+  <div><b>Lập kế hoạch (PC)</b><br>điểm gắp/thả (x, y, z) mm</div><span>→</span>
+  <div><b>IK (PC, Python)</b><br>(x, y, z) → 6 góc khớp</div><span>→</span>
+  <div><b>Gói tin USB</b><br>6 float + CRC16</div><span>→</span>
+  <div><b>Firmware ESP32</b><br>góc → bước, nội suy, phát xung</div><span>→</span>
+  <div><b>TMC2209 + động cơ</b><br>quay khớp</div>
+</div>
+<p>Chiều ngược lại: firmware gửi về <b>telemetry</b> (góc "thực" = số bước đã phát ÷ bước/độ). PC dùng <b>FK</b> để vẽ
+digital twin 3D và hiển thị tọa độ TCP trên HUD.</p>
+<div class="key"><b>Ý quan trọng:</b> mọi phép toán động học (FK, IK, Jacobian) chạy trên <b>máy tính</b> bằng Python/NumPy.
+ESP32 không giải IK. Nó chỉ làm động học ở mức khớp: đổi góc sang bước, đồng bộ thời gian và tạo profile vận tốc.
+Cách chia này giữ firmware đơn giản và cho phép đổi thuật toán mà không phải nạp lại chip.</div>
+
+<h2>2. Khái niệm nền tảng</h2>
+<table>
+<tr><th style="width:26%">Khái niệm</th><th>Giải thích ngắn</th></tr>
+<tr><td>Khâu (link), khớp (joint)</td><td>Khâu là phần cứng của tay (đế, cánh tay trên, cẳng tay…). Khớp là chỗ nối hai khâu. Cả 6 khớp đều là <b>khớp quay</b> (revolute).</td></tr>
+<tr><td>Không gian khớp</td><td>Vector q = (q1…q6), đơn vị độ trên GUI và radian bên trong code.</td></tr>
+<tr><td>Không gian làm việc (Cartesian)</td><td>Vị trí (x, y, z) và hướng của đầu hút trong hệ tọa độ đế.</td></tr>
+<tr><td>TCP (Tool Center Point)</td><td>Điểm làm việc: <b>miệng giác hút</b>. Nằm trên trục J6, cách điểm J6 một đoạn 7.4 + 126 mm.</td></tr>
+<tr><td>Hệ BASE</td><td>Gốc ở chân đế, trên trục J1. Z hướng lên dọc trục J1. X hướng ra băng tải (phía cẳng tay ở tư thế 0). Y = Z × X (quy tắc tay phải). Băng tải, thùng và điểm gắp đều dùng hệ này.</td></tr>
+<tr><td>Hệ TOOL</td><td>Z dọc trục J6, hướng ra khỏi mặt bích (chiều hút). Khi đầu hút chúc thẳng xuống thì Z<sub>tool</sub> = (0, 0, −1).</td></tr>
+<tr><td>Ma trận đồng nhất 4×4</td><td>Gộp phép quay R (3×3) và tịnh tiến p (3×1) làm một: <span class="mono">T = [[R, p], [0 0 0, 1]]</span>. Nhân các ma trận T nối tiếp nhau là ghép các phép biến đổi.</td></tr>
+</table>
+
+<h3>Công thức Rodrigues: quay quanh một trục</h3>
+<p>Quay một góc θ quanh vector đơn vị u = (u<sub>x</sub>, u<sub>y</sub>, u<sub>z</sub>):</p>
+<p class="f">R(u, θ) = I + sin θ · [u]<sub>×</sub> + (1 − cos θ) · [u]<sub>×</sub><sup>2</sup>,
+&nbsp;&nbsp; [u]<sub>×</sub> = [[0, −u<sub>z</sub>, u<sub>y</sub>], [u<sub>z</sub>, 0, −u<sub>x</sub>], [−u<sub>y</sub>, u<sub>x</sub>, 0]]</p>
+<p>Trong code: hàm <code>axis_angle_matrix()</code> trong <code>kinematics_poe.py</code>.</p>
+
+<h3>Quay quanh một trục không đi qua gốc tọa độ (screw)</h3>
+<p>Một khớp quay quanh đường thẳng đi qua điểm <b>p</b>, hướng <b>u</b>. Cách làm: dời p về gốc, quay, rồi dời trở lại. Kết quả:</p>
+<p class="f">T<sub>i</sub>(θ) = [[ R(u, θ), &nbsp; p − R(u, θ)·p ], [ 0, 1 ]]</p>
+<p>Trong code: hàm <code>screw_transform(point, axis, angle)</code>. Đây là "viên gạch" của toàn bộ FK.</p>
+
+<h2>3. Mô hình hình học lấy từ CAD và tư thế 0</h2>
+<h3>3.1 Lấy trục khớp từ file STEP</h3>
+<p>Script <code>src/cad/tinh_dong_hoc_tu_step.py</code> đọc file lắp ráp STEP của robot. Với mỗi khớp, nó tìm chi tiết quay quanh khớp đó
+(ổ bi 78 mm ở J1, puly 55 và puly 40 ở J2, J3, động cơ J4, puly J5, động cơ J6). Bề mặt trụ lớn nhất của chi tiết cho ra
+<b>một điểm trên trục</b> và <b>hướng trục</b>. Như vậy mỗi khớp được mô tả bằng cặp (p<sub>i</sub>, u<sub>i</sub>) đo trực tiếp từ bản vẽ, không phải đo tay.</p>
+<p>Sau đó script tính bộ góc đưa robot từ "tư thế vẽ CAD" về <b>tư thế 0 thật</b> (xem 3.2), rồi "nướng" bộ góc này vào điểm và trục khớp.
+Kết quả ghi ra file tự sinh <code>dong_hoc_step.py</code>, gồm <code>JOINT_POINTS</code>, <code>JOINT_AXES</code>, <code>LINK_MESH_TRANSFORMS</code>
+(để đặt mesh 3D cho digital twin) và <code>TOOL_LENGTH_MM = 126</code>.</p>
+
+<h3>3.2 Tư thế 0 (q = 0) và nút HOME</h3>
+<ul>
+<li><b>q = 0</b> là tư thế lúc bấm <b>"Lưu Gốc"</b> (lệnh <code>CMD_SET_ZERO</code>). Firmware đặt bộ đếm bước của cả 6 động cơ về 0 và lưu vào Flash.
+Tư thế này được chọn trùng với tư thế đứng yên thật của robot: cánh tay trên nghiêng về trước khoảng 12.5°, cẳng tay chúc xuống 25°, đầu hút gần thẳng đứng (nghiêng 3°).</li>
+<li><b>HOME</b> = <code>[0, 0, −10, 0, −10, 0]</code> độ (<code>donghoc.HOME_JOINTS_DEG</code>). Cẳng tay ngẩng lên 10° (J3 −10). J5 −10 bù lại để đầu hút vẫn chúc xuống.</li>
+<li>Vì động cơ bước là <b>vòng hở</b> (không có encoder), phần mềm chỉ "biết" vị trí robot nhờ quy ước: lúc Lưu Gốc, robot thật phải đứng đúng tư thế của twin ở q = 0.</li>
+</ul>
+
+<h3>3.3 Số liệu hình học trong hệ BASE (ở q = 0)</h3>
+<table>
+<tr><th>Khớp</th><th>Vai trò</th><th class="n">Điểm trên trục (x, y, z) mm</th><th>Hướng trục</th><th>Truyền động</th></tr>
+<tr><td>J1</td><td>Xoay đế (waist)</td><td class="n">(0, 0, 79.2)</td><td>(0, 0, 1), thẳng đứng</td><td>Hộp số 1:27 × đai 3 = 81</td></tr>
+<tr><td>J2</td><td>Vai (shoulder)</td><td class="n">(0, −11.9, 199.5)</td><td>(0, 1, 0), ngang</td><td>1:27 × đai 4 = 108 (<b>khóa cứng</b>)</td></tr>
+<tr><td>J3</td><td>Khuỷu (elbow)</td><td class="n">(33.4, 1.0, 350.3)</td><td>(0, 1, 0), song song J2</td><td>1:27 × đai 3 = 81</td></tr>
+<tr><td>J4</td><td>Xoay cẳng tay (wrist roll)</td><td class="n">(180.0, 0, 282.0)</td><td>dọc cẳng tay, chúc 25°</td><td>Hộp số PG5 5.18</td></tr>
+<tr><td>J5</td><td>Gập cổ tay (wrist pitch)</td><td class="n">(260.9, −6.9, 244.3)</td><td>(0, −1, 0), song song J2</td><td>Đai 2.5</td></tr>
+<tr><td>J6</td><td>Xoay đầu hút (wrist yaw)</td><td class="n">(259.1, 0, 210.2)</td><td>gần (0, 0, −1)</td><td>Trực tiếp 1:1</td></tr>
+</table>
+<p>Kích thước chính (từ CAD): trục J2 cao 199.5 mm so với đáy đế; cánh tay trên J2 đến J3 ≈ 154.5 mm; khuỷu đến tâm cổ tay ≈ 267 mm;
+đầu hút: TCP = điểm J6 + (7.4 + 126) mm dọc trục J6.</p>
+
+<img src="hinh_tu_the.png" style="width:62%">
+<p class="cap">Hình 1. Sơ đồ nhìn ngang ở q = 0 (xám) và HOME (xanh). Các chấm là điểm tham chiếu trên trục mỗi khớp.</p>
+
+<h2 class="pb">4. Động học thuận (Forward Kinematics) bằng PoE</h2>
+<h3>4.1 Ý tưởng</h3>
+<p>Ở q = 0 ta biết tư thế đầu hút là <b>M</b> (ma trận 4×4, gọi là "home configuration"). Khi quay khớp i một góc q<sub>i</sub>, mọi phần phía sau khớp đó
+quay quanh trục (p<sub>i</sub>, u<sub>i</sub>). Ghép 6 phép quay theo thứ tự từ đế ra ngoài:</p>
+<p class="f">T<sub>TCP</sub>(q) = T<sub>1</sub>(q<sub>1</sub>) · T<sub>2</sub>(q<sub>2</sub>) · T<sub>3</sub>(q<sub>3</sub>) · T<sub>4</sub>(q<sub>4</sub>) · T<sub>5</sub>(q<sub>5</sub>) · T<sub>6</sub>(q<sub>6</sub>) · M</p>
+<p>Mỗi T<sub>i</sub> là phép quay screw ở mục 2. Theo ngôn ngữ giáo trình (Lynch &amp; Park, <i>Modern Robotics</i>):
+T = e<sup>[S1]q1</sup> ··· e<sup>[S6]q6</sup> M, với S<sub>i</sub> = (ω<sub>i</sub>, −ω<sub>i</sub> × p<sub>i</sub>) là <b>trục vít (screw axis)</b> của khớp i.</p>
+
+<h3>4.2 Trong code</h3>
+<pre>def link_transforms_cad(self, q_rad):          # kinematics_poe.py
+    current = np.eye(4)
+    for point, axis, angle in zip(self.points, self.axes, q_rad):
+        current = current @ screw_transform(point, axis, angle)   # T1·T2·…·Ti
+        transforms.append(current)
+
+def fk(self, q_rad):
+    links = self.link_transforms_cad(q_rad)
+    return self.base_from_cad @ links[-1] @ self.tool_home_cad      # = T_base←CAD · T1…T6 · M</pre>
+<ul>
+<li><code>tool_home_cad</code> chính là <b>M</b>. Gốc của M = điểm J6 + (7.4 + 126) mm dọc trục J6; trục Z của M = trục J6.</li>
+<li><code>base_from_cad</code> đổi từ hệ tọa độ của file CAD sang hệ BASE (gốc ở chân đế, X hướng về cổ tay).</li>
+<li>Cùng các ma trận này dùng để vẽ mesh 3D, nên <b>digital twin và FK luôn khớp nhau</b>.</li>
+</ul>
+
+<h3>4.3 Ví dụ số (tính bằng code)</h3>
+<table>
+<tr><th>Góc khớp q (độ)</th><th class="n">TCP (x, y, z) mm</th><th class="n">Đầu hút lệch phương đứng</th></tr>
+<tr><td>q = [0, 0, 0, 0, 0, 0] (Lưu Gốc)</td><td class="n">(252.2, 0, 77.0)</td><td class="n">3.0°</td></tr>
+<tr><td>HOME = [0, 0, −10, 0, −10, 0]</td><td class="n">(267.1, 0, 118.1)</td><td class="n">3.0°</td></tr>
+</table>
+<p>Nhận xét: J3 −10° nâng TCP lên 41 mm. J5 −10° giữ đầu hút cùng hướng, vì hướng đầu hút trong mặt phẳng đứng phụ thuộc vào J2 + J3 − J5.</p>
+
+<h3>4.4 Vì sao chọn PoE mà không dùng bảng DH?</h3>
+<ul>
+<li>DH yêu cầu đặt hệ tọa độ theo quy tắc chặt (trục z<sub>i</sub> dọc trục khớp, x<sub>i</sub> vuông góc chung…) và giả định các trục giao nhau hoặc vuông góc lý tưởng. Robot in 3D thật có các lệch nhỏ (J4, J5 lệch vài mm, trục không giao hẳn).</li>
+<li>PoE chỉ cần <b>một điểm và một hướng</b> cho mỗi trục, đo thẳng từ CAD. Không cần đặt 7 hệ tọa độ trung gian, không cần theta_offset.</li>
+<li>Bảng DH cũ (<code>donghoc.py</code>) cho TCP ở z ≈ −181 mm (dưới mặt đế) khi q = 0, không khớp twin và robot thật. PoE sửa được lỗi này.</li>
+</ul>
+
+<h2>5. Ma trận Jacobian</h2>
+<p>Jacobian J(q) (6×6) cho biết vận tốc TCP khi các khớp quay: <span class="mono">[v; ω] = J(q) · q̇</span>. Ba hàng trên là vận tốc dài, ba hàng dưới là vận tốc góc.
+Với khớp quay i có trục hiện tại ω<sub>i</sub> đi qua điểm p<sub>i</sub> (đã biến đổi theo các khớp phía trước):</p>
+<p class="f">J<sub>v,i</sub> = ω<sub>i</sub> × (p<sub>TCP</sub> − p<sub>i</sub>), &nbsp;&nbsp;&nbsp; J<sub>ω,i</sub> = ω<sub>i</sub></p>
+<p>Hiểu đơn giản: quay khớp i thì TCP chuyển động tròn quanh trục i. Vận tốc = (trục) × (cánh tay đòn). Trong code là hàm <code>jacobian()</code>.</p>
+<p>Jacobian dùng cho 2 việc: (1) giải IK số (mục 6); (2) đánh giá điểm kỳ dị. Ở HOME, ma trận vị trí 3×5 (bỏ J2 đang khóa) có giá trị kỳ dị
+0.351; 0.313; 0.117 m/rad. Cả ba đều khác 0 nên HOME <b>không</b> phải điểm kỳ dị.</p>
+
+<h2 class="pb">6. Động học nghịch (Inverse Kinematics)</h2>
+<h3>6.1 Bài toán</h3>
+<p>Cho điểm đích (x, y, z) và hướng đầu hút mong muốn (chúc thẳng xuống), tìm q. IK khó hơn FK: có thể có <b>nhiều nghiệm</b>
+(khuỷu trên / khuỷu dưới, cổ tay lật), <b>vô nghiệm</b> (ngoài tầm với) hoặc <b>vô số nghiệm</b> (điểm kỳ dị).</p>
+
+<h3>6.2 IK số Damped Least Squares (DLS)</h3>
+<p>Vì mô hình PoE từ CAD không có dạng hình học "đẹp", dự án giải IK bằng <b>lặp số</b> (hàm <code>_dls()</code>):</p>
+<ol>
+<li>Bắt đầu từ góc hiện tại của robot (seed).</li>
+<li>Tính FK, sai số vị trí e<sub>p</sub> = p<sub>đích</sub> − p<sub>hiện tại</sub> và sai số hướng e<sub>o</sub> (vector quay giữa trục đầu hút hiện tại và trục mong muốn).</li>
+<li>Tính bước cập nhật:
+<p class="f">Δq = J<sup>T</sup> (J J<sup>T</sup> + λ<sup>2</sup> I)<sup>−1</sup> e, &nbsp;&nbsp; λ = 0.02</p></li>
+<li>Giới hạn |Δq| ≤ 0.25 rad mỗi bước, cộng vào q, kẹp q trong giới hạn khớp.</li>
+<li>Lặp đến khi sai số vị trí &lt; 0.5 mm và sai số hướng &lt; 0.3°, tối đa 300 vòng.</li>
+</ol>
+<div class="key"><b>Vì sao "damped"?</b> Công thức Newton thuần Δq = J<sup>−1</sup>e sẽ cho bước vô cùng lớn khi J gần suy biến (gần điểm kỳ dị).
+Hệ số λ<sup>2</sup>I giữ ma trận luôn khả nghịch: gần kỳ dị robot đi chậm và ổn định thay vì giật. Đây là phương pháp Levenberg–Marquardt áp dụng cho robot.</div>
+<p><b>Nhiều seed:</b> nếu không hội tụ từ góc hiện tại, code thử thêm khoảng 15 seed dự phòng (J1 hướng về đích, vai/khuỷu/cổ tay ở vài tư thế).
+Thứ tự này ưu tiên nghiệm <b>gần tư thế hiện tại</b>, để robot không lật cổ tay bất ngờ.</p>
+
+<h3>6.3 Đầu hút đối xứng: chỉ cần 5 ràng buộc</h3>
+<p>Giác hút tròn nên xoay quanh trục hút không quan trọng. Code chỉ ép <b>trục Z của tool</b> trùng hướng mong muốn (tham số <code>approach</code>).
+Nó bỏ thành phần quay quanh trục hút bằng phép chiếu <span class="mono">P = I − z zᵀ</span>. Bài toán còn 3 (vị trí) + 2 (hướng trục) = 5 ràng buộc, J6 được tự do.</p>
+
+<h3>6.4 J2 bị khóa: IK ưu tiên 2 cấp</h3>
+<p>Đai J2 không chịu nổi tải nên J2 bị <b>khóa cứng ở 0°</b> (firmware <code>J2_HARD_LOCK</code>, GUI, IK). Khi đó chỉ còn J1, J3, J4, J5 để định vị đầu hút
+(J6 chỉ xoay quanh trục hút). 4 bậc tự do không đủ cho 5 ràng buộc, nên phải <b>chấp nhận đánh đổi</b>:</p>
+<ul>
+<li><b>Cấp 1, bắt buộc:</b> vị trí TCP đúng (sai số &lt; 0.5 mm).</li>
+<li><b>Cấp 2:</b> trục hút gần phương thẳng đứng nhất có thể, nhưng chỉ dùng phần chuyển động <b>không làm lệch vị trí</b>, tức không gian null của Jacobian vị trí:</li>
+</ul>
+<p class="f">Δq = J<sub>p</sub><sup>+</sup> e<sub>p</sub> + N (J<sub>o</sub> N)<sup>+</sup> e<sub>o</sub>, &nbsp;&nbsp; N = I − J<sub>p</sub><sup>+</sup> J<sub>p</sub></p>
+<ul>
+<li>Cột Jacobian của J2 được đặt bằng 0, nên thuật toán không bao giờ yêu cầu J2 chuyển động.</li>
+<li>Nghiệm chỉ được nhận nếu đầu hút nghiêng <b>≤ 15°</b> (<code>max_tool_tilt_deg</code>). Nếu nghiêng hơn, GUI báo lỗi và ghi rõ góc nghiêng.</li>
+<li>Trong các nghiệm hợp lệ, code chọn nghiệm gần tư thế hiện tại nhất.</li>
+</ul>
+<p>Code: <code>solve_ik()</code> và <code>_ik_locked()</code> trong <code>kinematics_poe.py</code>.</p>
+
+<h3>6.5 Kết quả IK thực tế tại các điểm của trạm</h3>
+<table>
+<tr><th>Điểm</th><th class="n">Đích (x, y, z) mm</th><th class="n">Nghiệm q (độ) J1…J6</th><th class="n">Nghiêng</th><th class="n">Số vòng lặp</th></tr>
+<tr><td>Gắp (mặt kiện)</td><td class="n">(250, 0, 87)</td><td class="n">[0, 0, −2.38, 0, −4.56, 0]</td><td class="n">5.2°</td><td class="n">31</td></tr>
+<tr><td>Trên điểm gắp 60 mm</td><td class="n">(250, 0, 147)</td><td class="n">[0, 0, −16.10, 0, −23.91, 0]</td><td class="n">10.8°</td><td class="n">33</td></tr>
+<tr><td>Thùng Đồng bằng</td><td class="n">(100, 255, 140)</td><td class="n">[68.59, 0, −15.14, 0, −14.47, 0]</td><td class="n">2.3°</td><td class="n">43</td></tr>
+<tr><td>Thùng Lỗi</td><td class="n">(220, 170, 150)</td><td class="n">[37.69, 0, −17.46, 0, −15.92, 0]</td><td class="n">1.5°</td><td class="n">40</td></tr>
+<tr><td>Thùng Trung du</td><td class="n">(320, 30, 180)</td><td class="n">[5.36, 0, −23.40, 0, −7.62, 0]</td><td class="n">12.8°</td><td class="n">32</td></tr>
+</table>
+<p>Kiểm tra ngược: đưa từng nghiệm vào FK đều ra đúng điểm đích (sai số 0.000 mm). Nhận xét:</p>
+<ul>
+<li>J1 = atan2(y, x) hướng tay về phía điểm đích. Ví dụ Đồng bằng: atan2(255, 100) = 68.6°, khớp với nghiệm.</li>
+<li>J3 và J5 phối hợp: J3 điều chỉnh tầm với và độ cao, J5 bù để đầu hút gần thẳng đứng.</li>
+<li>J4 và J6 bằng 0 vì bài toán nằm trong mặt phẳng đứng chứa tay.</li>
+</ul>
+
+<img src="hinh_vung_voi.png" style="width:74%">
+<p class="cap">Hình 2. Vùng làm việc khi J2 khóa: mỗi chấm là một điểm (r, z) giải IK được, màu là độ nghiêng đầu hút.
+Vùng có dạng dải chéo; điểm r càng xa giữa dải thì đầu hút càng phải nghiêng.</p>
+
+<h2 class="pb">7. Phương pháp DH và Pieper (code cũ, để so sánh)</h2>
+<p>File <code>donghoc.py</code> giữ cách làm "kinh điển" trong giáo trình. Giảng viên rất hay hỏi phần này nên cần nắm.</p>
+<h3>7.1 Bảng Denavit–Hartenberg chuẩn</h3>
+<table>
+<tr><th>i</th><th class="n">a<sub>i</sub> (m)</th><th class="n">α<sub>i</sub></th><th class="n">d<sub>i</sub> (m)</th><th class="n">θ<sub>i</sub></th></tr>
+<tr><td>1</td><td class="n">0</td><td class="n">−90°</td><td class="n">d1 = 0.126</td><td class="n">q1</td></tr>
+<tr><td>2</td><td class="n">a2 = 0.1545</td><td class="n">0</td><td class="n">0</td><td class="n">q2</td></tr>
+<tr><td>3</td><td class="n">0</td><td class="n">−90°</td><td class="n">0</td><td class="n">q3</td></tr>
+<tr><td>4</td><td class="n">0</td><td class="n">+90°</td><td class="n">d3 + d4 = 0.267</td><td class="n">q4</td></tr>
+<tr><td>5</td><td class="n">0</td><td class="n">−90°</td><td class="n">0</td><td class="n">q5</td></tr>
+<tr><td>6</td><td class="n">0</td><td class="n">0</td><td class="n">d6 = 0.040</td><td class="n">q6</td></tr>
+</table>
+<p>Ma trận mỗi khâu: <span class="mono">A<sub>i</sub> = Rot<sub>z</sub>(θ<sub>i</sub>) · Trans<sub>z</sub>(d<sub>i</sub>) · Trans<sub>x</sub>(a<sub>i</sub>) · Rot<sub>x</sub>(α<sub>i</sub>)</span>.
+Từ đó T<sub>06</sub> = A<sub>1</sub>A<sub>2</sub>…A<sub>6</sub> (hàm <code>dh_matrix()</code>, <code>fk()</code>).</p>
+<p>Kích thước a2 = 154.5 mm và d3 + d4 = 267 mm trùng với số đo trong mô hình PoE ở mục 3.3. Hai mô hình dùng cùng kích thước nhưng khác <b>tư thế 0</b> và cách đặt hệ tọa độ.</p>
+
+<h3>7.2 IK giải tích Pieper (cổ tay cầu)</h3>
+<p>Nếu ba trục cổ tay J4, J5, J6 cắt nhau tại một điểm (cổ tay cầu), bài toán tách thành hai bài toán nhỏ:</p>
+<ol>
+<li><b>Tâm cổ tay:</b> P<sub>w</sub> = P<sub>đích</sub> − d6 · z<sub>đích</sub>. Lùi từ TCP về theo trục đầu hút.</li>
+<li><b>Vị trí (q1, q2, q3)</b> đưa P<sub>w</sub> tới đúng chỗ:
+ <ul><li>q1 = atan2(y<sub>w</sub>, x<sub>w</sub>). Có 2 nghiệm (thêm nghiệm lệch 180°).</li>
+ <li>q3 từ định lý hàm cos trong tam giác vai, khuỷu, cổ tay: sin q3 = (a2² + d4² − r² − Z²) / (2·a2·d4). Có 2 nghiệm (khuỷu lên / khuỷu xuống).</li>
+ <li>q2 từ hệ 2 phương trình tuyến tính theo cos q2, sin q2.</li></ul></li>
+<li><b>Hướng (q4, q5, q6):</b> R<sub>36</sub> = R<sub>03</sub><sup>T</sup> · R<sub>đích</sub>, rồi đọc góc Euler ZYZ: q5 = acos(R<sub>36</sub>[2,2]), q4 và q6 dùng atan2. Có 2 nghiệm (lật cổ tay).</li>
+</ol>
+<p>Tổng cộng tối đa 2 × 2 × 2 = <b>8 nghiệm</b>. Code lọc theo giới hạn khớp rồi chọn nghiệm gần tư thế hiện tại nhất (khoảng cách góc trên vòng tròn).</p>
+<div class="key"><b>Vì sao bản hiện tại không dùng Pieper?</b> (1) Robot thật có trục cổ tay lệch vài mm, không phải cổ tay cầu lý tưởng.
+(2) J2 bị khóa, nên công thức cổ điển 6 bậc không còn áp dụng trực tiếp. (3) Tư thế 0 của DH không trùng tư thế thật.
+IK số trên mô hình PoE xử lý được cả 3 vấn đề. Đổi lại, nó chậm hơn (khoảng 30–40 vòng lặp, vài ms) và cần seed tốt.
+Hàm vẫn được gọi tên <code>ik_pieper()</code> để giữ tương thích GUI cũ, nhưng bên trong đã gọi IK số.</div>
+
+<h2>8. Giới hạn khớp, điểm kỳ dị, vùng làm việc</h2>
+<table>
+<tr><th>Khớp</th><th class="n">Giới hạn (độ)</th><th>Ghi chú</th></tr>
+<tr><td>J1</td><td class="n">−170 … +170</td><td>Tránh xoắn dây</td></tr>
+<tr><td>J2</td><td class="n">−102.5 … +97.5</td><td>Hiện <b>khóa cứng ở 0°</b></td></tr>
+<tr><td>J3</td><td class="n">−220 … +20</td><td>Quét va chạm mesh cẳng tay với cánh tay trên. Firmware cũng kẹp (<code>J3_MIN_DEG</code>, <code>J3_MAX_DEG</code>).</td></tr>
+<tr><td>J4</td><td class="n">−180 … +180</td><td></td></tr>
+<tr><td>J5</td><td class="n">−42 … +178</td><td>Dải cơ khí cổ tay</td></tr>
+<tr><td>J6</td><td class="n">−360 … +360</td><td>Đầu hút, tự do</td></tr>
+</table>
+<p>Giới hạn được kiểm tra ở <b>ba lớp</b>: slider GUI, IK (<code>clamp_rad</code>, <code>within_limits_deg</code>) và firmware (J2 khóa, J3 kẹp).</p>
+<h3>Điểm kỳ dị (singularity)</h3>
+<ul>
+<li><b>Kỳ dị vai:</b> tâm cổ tay nằm trên trục J1, nên q1 không xác định. Pieper xử lý bằng cách giữ q1 hiện tại.</li>
+<li><b>Kỳ dị cổ tay:</b> q5 = 0 làm trục J4 và J6 thẳng hàng, nên chỉ xác định được tổng q4 + q6 (gimbal lock). Pieper gán q4 = 0.</li>
+<li><b>Kỳ dị biên:</b> tay duỗi thẳng hết tầm với.</li>
+<li>Với DLS, hệ số λ giúp robot đi qua vùng gần kỳ dị mà không giật. Có thể theo dõi bằng giá trị kỳ dị nhỏ nhất của J (mục 5).</li>
+</ul>
+
+<h2 class="pb">9. Firmware: từ góc khớp đến xung động cơ</h2>
+<h3>9.1 Đổi góc sang bước</h3>
+<p class="f">bước/độ = (200 × vi bước × tỉ số truyền × chiều) / 360</p>
+<table>
+<tr><th>Khớp</th><th class="n">Vi bước</th><th class="n">Tỉ số truyền</th><th class="n">Bước/độ</th><th class="n">Độ phân giải</th><th class="n">Tốc độ tối đa</th></tr>
+<tr><td>J1</td><td class="n">8</td><td class="n">81</td><td class="n">360.0</td><td class="n">0.0028°</td><td class="n">≈ 13.3 °/s</td></tr>
+<tr><td>J2</td><td class="n">8</td><td class="n">108</td><td class="n">480.0</td><td class="n">0.0021°</td><td class="n">20 °/s</td></tr>
+<tr><td>J3</td><td class="n">8</td><td class="n">81</td><td class="n">360.0</td><td class="n">0.0028°</td><td class="n">40 °/s</td></tr>
+<tr><td>J4</td><td class="n">16</td><td class="n">5.18</td><td class="n">46.06</td><td class="n">0.022°</td><td class="n">90 °/s</td></tr>
+<tr><td>J5</td><td class="n">16</td><td class="n">2.5</td><td class="n">22.22</td><td class="n">0.045°</td><td class="n">45 °/s</td></tr>
+<tr><td>J6</td><td class="n">16</td><td class="n">1</td><td class="n">8.89</td><td class="n">0.11°</td><td class="n">≈ 337 °/s</td></tr>
+</table>
+<p>Động cơ bước 1.8° có 200 bước/vòng. Hệ số "chiều" (±1, <code>DIR_SIGNS</code>) đảo chiều quay theo cách đấu dây, để chiều dương thật trùng chiều dương của twin.
+Tỉ số truyền và chiều chỉnh được khi đang chạy bằng lệnh USB <code>$K</code> và <code>$D</code>, lưu Flash bằng <code>$S</code>.</p>
+<pre>// moveSynchronized() – robotarmver2.ino
+float ang = (j2_locked && i == 1) ? j2_lock_deg : target_ang[i];   // J2 luôn = góc khóa
+if (i == 2) ang = constrain(ang, J3_MIN_DEG, J3_MAX_DEG);          // giới hạn mềm J3
+target_steps[i] = (int32_t)round(ang * steps_per_degree[i]);      // VỊ TRÍ TUYỆT ĐỐI (bước)</pre>
+<p>Firmware dùng <b>vị trí tuyệt đối</b> (số bước tính từ lúc Lưu Gốc), không cộng dồn từng lệnh. Nhờ vậy sai số làm tròn không tích lũy qua nhiều lệnh.</p>
+
+<h3>9.2 Đồng bộ các khớp (nội suy trong không gian khớp)</h3>
+<p>Mục tiêu: <b>cả 6 khớp bắt đầu và kết thúc cùng lúc</b>, để chuyển động mượt và dễ đoán.</p>
+<p class="f">t<sub>sync</sub> = max<sub>i</sub> ( Δbước<sub>i</sub> / v<sub>max,i</sub> ), &nbsp;&nbsp; v<sub>i</sub> = Δbước<sub>i</sub> / t<sub>sync</sub> &nbsp; (tối thiểu 150 bước/s)</p>
+<p>Khớp chậm nhất quyết định thời gian. Các khớp khác tự giảm tốc cho khớp đó. Có dải chết 1–2 bước để khớp không rung khi lệnh gần trùng vị trí hiện tại.</p>
+
+<h3>9.3 Profile vận tốc hình thang</h3>
+<p>Một tác vụ FreeRTOS chạy 1 kHz cập nhật vận tốc mỗi trục:</p>
+<p class="f">v<sub>mong muốn</sub> = sign(d) · min( v<sub>max</sub>, √(2 · a · |d|) ), &nbsp;&nbsp; v ← v + clamp(v<sub>mong muốn</sub> − v, ±a·Δt)</p>
+<p>Với d là số bước còn lại. Thành phần √(2a|d|) là vận tốc lớn nhất mà vẫn <b>phanh kịp</b> với gia tốc a (từ công thức v² = 2as).
+Kết quả: tăng tốc đều, chạy đều, giảm tốc đều, nên ít mất bước và ít giật đai.</p>
+<p>Ngắt timer 40 kHz phát xung STEP theo kiểu bộ tích lũy pha (DDA): mỗi tick cộng "vận tốc" vào thanh ghi pha, tràn thì phát 1 xung. Tối đa 18 000 xung/s.</p>
+
+<h3>9.4 Giao tiếp và telemetry</h3>
+<ul>
+<li>Gói lệnh: header <code>0xAA55</code>, loại lệnh, trạng thái giác hút, <b>6 góc float (độ)</b>, CRC16-MODBUS.</li>
+<li>Gói phản hồi: header <code>0x55AA</code>, chế độ, trạng thái giác hút, 6 góc "thực", CRC16.</li>
+<li>Góc "thực" = vị trí bước ÷ bước/độ, tức số bước firmware <b>đã phát</b>. Đây <b>không phải</b> góc đo bằng cảm biến.</li>
+</ul>
+
+<h2>10. Một chu trình gắp thả và chế độ Record</h2>
+<h3>10.1 Chu trình tự động (SortingStation)</h3>
+<div class="flow">
+<div>HOME</div><span>→</span><div>Trên điểm gắp +60 mm</div><span>→</span><div>Hạ xuống điểm gắp, HÚT</div><span>→</span>
+<div>Nhấc lên +60 mm</div><span>→</span><div>Trên thùng</div><span>→</span><div>Hạ xuống, NHẢ</div><span>→</span><div>HOME</div>
+</div>
+<p>Mỗi điểm Cartesian được IK đổi thành góc khớp (hướng đầu hút = (0, 0, −1)). Điểm "trên" được tính bằng FK rồi cộng 60 mm theo trục Z và giải IK lại.
+Trước khi đi bước tiếp, PC chờ telemetry báo đã tới đích (sai lệch ≤ 1.5°, tối đa 8 s).</p>
+<h3>10.2 Chế độ Record / Playback</h3>
+<p>Người vận hành kéo slider điều khiển tay, bấm "Ghi nhận điểm". GUI lưu <b>trực tiếp 6 góc khớp</b> cùng trạng thái giác hút vào <code>programs/record_demo.json</code>
+(mỗi thùng một chương trình: "Sọt 1", "Sọt 2"). Khi phát lại, robot đi lần lượt các góc đã lưu. Đây là kiểu <b>dạy học trong không gian khớp (teach pendant)</b>
+như robot công nghiệp: không cần IK, nên lặp lại đúng như đã dạy.</p>
+
+<h2>11. Hạn chế và hướng phát triển</h2>
+<ul>
+<li><b>Vòng hở:</b> không có encoder, nên nếu động cơ mất bước hoặc đai trượt, phần mềm không biết. Sai số tích lũy dần (robot thấp dần sau nhiều lần gắp).
+Hướng sửa: gắn encoder từ AS5600/MT6701 trên trục khớp, dùng servo bước vòng kín (MKS SERVO42D), thêm công tắc homing.</li>
+<li><b>J2 khóa:</b> mất 1 bậc tự do, đầu hút phải nghiêng tới 15° ở rìa vùng làm việc. Hướng sửa: đai lõi thép rộng hơn, lò xo bù trọng lực.</li>
+<li><b>Tỉ số đai J1–J3</b> ước lượng từ CAD (60T, 80T). Cần đếm răng hoặc chạy <code>tests/hieu_chinh_khop.py</code> để hiệu chỉnh.</li>
+<li><b>Độ võng nhựa in 3D:</b> <code>donghoc.compensate_gravity_compliance()</code> có sẵn mô hình bù võng Δq2 = k·cos q2, Δq3 = k·cos(q2 + q3), nhưng chưa hiệu chỉnh hệ số k.</li>
+<li><b>Nội suy</b> hiện ở không gian khớp. Đường đi của TCP giữa hai điểm là đường cong, không phải đường thẳng.
+MoveL thẳng thật cần chia nhỏ đoạn thẳng rồi giải IK từng điểm (Task 1 trong GUI đang làm thử theo bước 10 mm).</li>
+</ul>
+
+<h2 class="pb qa">12. Câu hỏi giảng viên hay hỏi và gợi ý trả lời</h2>
+<div class="qa">
+<h3>H1. Em trình bày ngắn gọn phần động học của nhóm.</h3>
+<div class="say">"Nhóm em lấy trục 6 khớp trực tiếp từ file CAD STEP, mô tả mỗi khớp bằng một điểm và một hướng trục. Động học thuận dùng phương pháp Product of Exponentials:
+nhân 6 phép quay quanh trục khớp rồi nhân với tư thế đầu hút ở vị trí 0. Động học nghịch giải bằng phương pháp số Damped Least Squares dựa trên Jacobian.
+Vì khớp 2 bị khóa nên nhóm em dùng IK ưu tiên 2 cấp: vị trí đúng tuyệt đối, đầu hút được nghiêng tối đa 15°.
+Máy tính gửi 6 góc khớp xuống ESP32. ESP32 đổi sang số bước, đồng bộ thời gian các khớp và chạy theo profile vận tốc hình thang."</div>
+
+<h3>H2. FK và IK khác nhau thế nào? Cái nào khó hơn?</h3>
+<p>FK: góc ra vị trí, luôn có đúng 1 kết quả, chỉ là nhân ma trận. IK: vị trí ra góc, phi tuyến, có thể có 0, nhiều hoặc vô số nghiệm, nên khó hơn.</p>
+
+<h3>H3. Tại sao không dùng DH?</h3>
+<p>Nhóm em có làm DH (<code>donghoc.py</code>, mục 7). Nhưng DH đòi hỏi trục lý tưởng và tư thế 0 của nó không trùng tư thế thật, TCP ra z = −181 mm.
+PoE chỉ cần điểm và hướng trục đo từ CAD, khớp với mô hình 3D, nên digital twin và robot thật trùng nhau.</p>
+
+<h3>H4. Robot có bao nhiêu nghiệm IK?</h3>
+<p>Với robot 6 bậc cổ tay cầu, tối đa 8 nghiệm (vai 2 × khuỷu 2 × cổ tay 2). Nhóm em chọn nghiệm gần tư thế hiện tại nhất để tránh robot lật khớp.
+Với IK số, việc này thực hiện bằng cách bắt đầu lặp từ góc hiện tại.</p>
+
+<h3>H5. Điểm kỳ dị là gì? Robot của nhóm xử lý ra sao?</h3>
+<p>Là tư thế Jacobian mất hạng: robot mất khả năng chuyển động theo một hướng nào đó, và IK cần vận tốc khớp vô cùng lớn.
+Ví dụ: q5 = 0 (J4 và J6 thẳng hàng), tay duỗi hết, tâm cổ tay nằm trên trục J1. Hệ số damping λ = 0.02 trong DLS giữ bước lặp hữu hạn gần kỳ dị.</p>
+
+<h3>H6. Tại sao khóa J2? Khóa rồi còn đủ bậc tự do không?</h3>
+<p>Đai J2 đã đứt khi nâng tay duỗi, nên nhóm khóa J2 bằng điện (động cơ giữ dòng) và trong cả phần mềm. Còn 5 khớp, nhưng J6 chỉ xoay quanh trục hút.
+Thực chất còn 4 bậc cho 5 yêu cầu (3 vị trí + 2 hướng), nên phải nới yêu cầu hướng: cho nghiêng ≤ 15°. Vùng làm việc thu lại thành dải ở Hình 2.</p>
+
+<h3>H7. Jacobian dùng để làm gì?</h3>
+<p>Liên hệ vận tốc khớp với vận tốc TCP. Dùng để giải IK lặp (Δq = J⁺e) và kiểm tra kỳ dị qua giá trị kỳ dị nhỏ nhất. Cột i là ω<sub>i</sub> × (p<sub>TCP</sub> − p<sub>i</sub>) và ω<sub>i</sub>.</p>
+
+<h3>H8. Làm sao biết robot đang ở đâu khi không có encoder?</h3>
+<p>Lúc khởi động, đặt robot đúng tư thế gốc rồi bấm "Lưu Gốc": bộ đếm bước về 0. Sau đó vị trí = số bước đã phát ÷ bước/độ (vòng hở).
+Nếu mất bước thì sai, đó là hạn chế lớn nhất. Hướng sửa là gắn encoder.</p>
+
+<h3>H9. Tính thử số bước để J3 quay 10°?</h3>
+<p>bước/độ = 200 × 8 × 81 / 360 = 360, nên 10° = 3600 bước. Độ phân giải 1/360 ≈ 0.0028°.</p>
+
+<h3>H10. Nội suy chuyển động như thế nào?</h3>
+<p>Nội suy không gian khớp: tính thời gian t<sub>sync</sub> của khớp chậm nhất, các khớp khác chạy tốc độ Δ<sub>i</sub>/t<sub>sync</sub> để về đích cùng lúc.
+Mỗi khớp theo profile hình thang v = min(v<sub>max</sub>, √(2a·d)).</p>
+
+<h3>H11. Kiểm chứng động học đúng bằng cách nào?</h3>
+<ul>
+<li>FK(IK(p)) = p với sai số dưới 0.001 mm (bảng mục 6.5). Có test tự động <code>SortingStation/tests/test_robot_model.py</code>, kiểm tra cả tư thế home.</li>
+<li>So sánh digital twin với robot thật ở cùng bộ góc: cùng FK, cùng mesh CAD.</li>
+<li>Đo điểm TCP thật bằng thước, so với HUD.</li>
+</ul>
+
+<h3>H12. Hướng đầu hút được biểu diễn thế nào?</h3>
+<p>Bằng ma trận quay 3×3 trong T. GUI có hàm đổi sang Roll–Pitch–Yaw (thứ tự ZYX: R = R<sub>z</sub>(yaw)·R<sub>y</sub>(pitch)·R<sub>x</sub>(roll)).
+Với giác hút chỉ cần trục Z<sub>tool</sub> = (0, 0, −1).</p>
+</div>
+
+<h2>13. Bảng tra file code</h2>
+<table>
+<tr><th style="width:38%">File</th><th>Nội dung động học</th></tr>
+<tr><td><code>kinematics_poe.py</code> (= <code>SortingStation/sorting_station/robot_model.py</code>)</td><td><b>Lõi đang dùng:</b> Rodrigues, screw, FK PoE, Jacobian, IK DLS, IK khi khóa khớp, giới hạn khớp</td></tr>
+<tr><td><code>dong_hoc_step.py</code> (tự sinh)</td><td>Điểm và trục 6 khớp ở tư thế 0, ma trận mesh, chiều dài đầu hút 126 mm</td></tr>
+<tr><td><code>src/cad/tinh_dong_hoc_tu_step.py</code></td><td>Trích trục khớp từ STEP, tính góc đưa về tư thế 0 thật, sinh file trên</td></tr>
+<tr><td><code>donghoc.py</code></td><td>Bảng DH, IK Pieper (tham khảo), Euler, giới hạn khớp, <code>J2_LOCK_DEG</code>, <code>HOME_JOINTS_DEG</code>, bù võng</td></tr>
+<tr><td><code>main.py</code></td><td>GUI: dựng model PoE, khóa J2, MoveL, HOME, Record/Playback, chờ telemetry</td></tr>
+<tr><td><code>robot_simulation.py</code></td><td>Digital twin 3D: đặt mesh theo cùng ma trận FK</td></tr>
+<tr><td><code>robotarmver2/robotarmver2.ino</code></td><td>Firmware: bước/độ, J2 khóa, J3 kẹp, đồng bộ khớp, profile hình thang, phát xung, Lưu Gốc, gói tin CRC16</td></tr>
+<tr><td><code>SortingStation/sorting_station/sorting.py</code></td><td>Chu trình gắp thả: IK điểm gắp/thả, điểm tiếp cận +60 mm</td></tr>
+</table>
+<p class="sub" style="margin-top:14px">Tài liệu tham khảo: K. M. Lynch &amp; F. C. Park, <i>Modern Robotics</i> (2017), chương 4 (PoE), 5 (Jacobian), 6 (IK số);
+J. J. Craig, <i>Introduction to Robotics</i>, chương 3–4 (DH, Pieper); S. R. Buss, <i>Introduction to Inverse Kinematics with Jacobian Transpose, Pseudoinverse and DLS</i> (2004).</p>
+</body>
+</html>
