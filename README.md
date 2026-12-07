@@ -1,144 +1,151 @@
-<h1 align="center">Trạm phân loại kiện hàng tự động<br><sub>Vision 2K · Băng tải ESP32 · Cánh tay robot 6 trục in 3D · Web theo dõi đơn</sub></h1>
+<p align="right"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
+
+<h1 align="center">Automated Parcel Sorting Station</h1>
 
 <p align="center">
-  <img src="docs/media/tram_digital_twin_chu_trinh.gif" width="900" alt="Digital twin toàn trạm chạy một chu trình phân loại">
-</p>
-<p align="center"><i>Phần mềm trạm chạy một chu trình: camera kiểm tra → băng tải đưa kiện tới điểm gắp → robot gắp thả vào thùng đúng vùng giao hàng → kết quả lưu lên web.</i></p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
-  <img src="https://img.shields.io/badge/GUI-PyQt6%20%2B%20PyVista-41CD52?logo=qt&logoColor=white">
-  <img src="https://img.shields.io/badge/Vision-OpenCV%20%2B%20ZXing-5C3EE8?logo=opencv&logoColor=white">
-  <img src="https://img.shields.io/badge/Firmware-ESP32%20%2F%20ESP32--S3-E7352C?logo=espressif&logoColor=white">
-  <img src="https://img.shields.io/badge/Web-Supabase-3FCF8E?logo=supabase&logoColor=white">
-  <img src="https://img.shields.io/badge/CAD-STEP%20%2B%20in%203D-F97316">
-  <img src="https://img.shields.io/badge/tests-200%2B%20passed-4FB985">
+  <b>2K machine vision · ESP32 conveyor · 3D-printed 6-axis robot arm · Web order tracking</b><br>
+  A complete, small-scale parcel sorting cell built from scratch by a team of four students —<br>
+  mechanics, electronics, firmware, kinematics, computer vision and software in one repository.
 </p>
 
 <p align="center">
-  <a href="#-demo">Demo</a> ·
-  <a href="#-hệ-thống-hoạt-động-thế-nào">Cách hoạt động</a> ·
-  <a href="#-thành-viên-và-phân-công">Thành viên</a> ·
-  <a href="#-cài-đặt-và-chạy">Cài đặt</a> ·
-  <a href="#-tài-liệu">Tài liệu</a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/GUI-PyQt6%20%2B%20PyVista-41CD52?logo=qt&logoColor=white" alt="PyQt6">
+  <img src="https://img.shields.io/badge/Vision-OpenCV%20%2B%20ZXing-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV">
+  <img src="https://img.shields.io/badge/Firmware-ESP32%20%2F%20ESP32--S3-E7352C?logo=espressif&logoColor=white" alt="ESP32">
+  <img src="https://img.shields.io/badge/Kinematics-PoE%20%2B%20DLS-F59E0B" alt="Kinematics">
+  <img src="https://img.shields.io/badge/Database-Supabase-3FCF8E?logo=supabase&logoColor=white" alt="Supabase">
+  <img src="https://img.shields.io/badge/CAD-STEP%20%2B%203D%20print-F97316" alt="CAD">
+  <img src="https://img.shields.io/badge/tests-200%2B%20passing-4FB985" alt="Tests">
 </p>
+
+<p align="center">
+  <a href="#-demo">Demo</a> •
+  <a href="#-features">Features</a> •
+  <a href="#%EF%B8%8F-how-it-works">How it works</a> •
+  <a href="#-getting-started">Getting started</a> •
+  <a href="#-team">Team</a> •
+  <a href="#-documentation">Docs</a>
+</p>
+
+<p align="center">
+  <img src="docs/media/tram_digital_twin_chu_trinh.gif" width="900" alt="Digital twin of the whole station running one sorting cycle">
+  <br><sub>The station software running one cycle: camera inspection → conveyor brings the parcel to the pick point → the robot drops it into the bin of its delivery region → the result is stored online.</sub>
+</p>
+
+> [!NOTE]
+> **Work in progress (Dec 2026):** team members are uploading their parts (mechanical CAD, robot kinematics & firmware, electronics & server) one by one. Some images and links below appear once every part is uploaded.
 
 ---
 
-> 🚧 **Đang hoàn thiện (12/2026):** các thành viên đang lần lượt upload phần cơ khí – CAD, động học – firmware robot, điện – điện tử – server. Một số ảnh và liên kết bên dưới sẽ hiện đầy đủ khi upload xong.
+## 📖 Table of contents
+- [About](#-about)
+- [Demo](#-demo)
+- [Features](#-features)
+- [How it works](#%EF%B8%8F-how-it-works)
+- [Results](#-results)
+- [Getting started](#-getting-started)
+- [Repository structure](#-repository-structure)
+- [Team](#-team)
+- [Documentation](#-documentation)
+- [Known limitations](#%EF%B8%8F-known-limitations)
+- [Acknowledgements](#-acknowledgements)
 
-## 📌 Giới thiệu
+## 🧭 About
 
-Ở các trung tâm chia chọn của sàn thương mại điện tử, mỗi ngày có hàng nghìn kiện cần đưa đúng tuyến giao. Nhóm xây dựng **một trạm phân loại thu nhỏ hoàn chỉnh**, từ cơ khí tới phần mềm:
+E-commerce sorting centres route thousands of parcels to the right delivery line every day. This project rebuilds that process as a **desk-sized, fully working station**:
 
-1. **Nhìn:** webcam 2K đọc mã QR trên tem vận đơn, kiểm tra logo, tem rách và thùng móp méo.
-2. **Vận chuyển:** băng tải do ESP32 điều khiển đưa kiện đạt tới đúng điểm gắp.
-3. **Gắp thả:** cánh tay robot 6 trục **tự thiết kế và in 3D** gắp kiện, thả vào 1 trong 3 thùng: Đồng bằng, Trung du – miền núi, Lỗi.
-4. **Ghi nhận:** kết quả từng kiện lưu lên database. Website hiển thị đơn đã được phân loại.
+1. **See** – a 2K webcam reads the QR code on the shipping label and checks the label, the courier logo and the box for damage.
+2. **Move** – an ESP32-controlled conveyor stops the parcel under the camera, then carries good parcels to the pick point.
+3. **Pick & place** – a **self-designed, 3D-printed 6-axis robot arm** picks the parcel with a vacuum cup and drops it into one of three bins: *Red River Delta*, *Midlands & Mountains*, or *Reject*.
+4. **Record** – every result is written to a cloud database; the web app marks the order as `SORTED`.
 
-### Người mới? Đọc bảng này trước
-| Thuật ngữ | Nghĩa trong dự án |
+<details>
+<summary><b>New to robotics or machine vision? Start with this glossary</b></summary>
+
+| Term | Meaning in this project |
 |---|---|
-| **Digital twin** | Mô hình 3D trên máy tính chuyển động giống hệt robot và băng tải thật |
-| **Động học thuận / nghịch** | Tính vị trí đầu hút từ góc khớp / tìm góc khớp để đầu hút tới một điểm |
-| **Firmware** | Chương trình nạp vào vi điều khiển ESP32 để điều khiển động cơ |
-| **UDP / USB Serial** | Hai kiểu "dây nói chuyện" giữa máy tính và mạch (qua mạng LAN / qua cáp USB) |
-| **Supabase** | Dịch vụ database trên mạng (PostgreSQL) dùng chung giữa trạm và website |
+| **Digital twin** | A 3D model on the PC that moves exactly like the real robot and conveyor |
+| **Forward / inverse kinematics** | Joint angles → gripper position / gripper position → joint angles |
+| **Firmware** | The program flashed into an ESP32 microcontroller that drives the motors |
+| **UDP / USB serial** | How the PC talks to the boards: over Ethernet / over a USB cable |
+| **Supabase** | A hosted PostgreSQL database shared by the station and the website |
+| **QR / SIFT / RANSAC** | Barcode reading / feature matching / robust geometry fitting used for logo checks |
+
+</details>
 
 ## 🎬 Demo
 
-<!-- DEMO VIDEO: kéo thả file .mp4 (< 10 MB) quay robot thật vào ô soạn thảo README trên github.com,
-     GitHub sẽ tạo link dạng https://github.com/user-attachments/assets/... — dán link đó vào dòng ngay dưới đây. -->
-> 📹 **Video chạy thật:** _(chèn video ở đây)_
+<!-- DEMO VIDEO: on github.com, edit this file and drag-and-drop an .mp4 (< 10 MB) of the real station onto the line below. GitHub uploads it and inserts a playable link. -->
+> 📹 **Real-world video:** _coming soon_
 
-| Vision kiểm tra kiện trên băng thật | Các bước kiểm tra một tem |
-|---|---|
-| <img src="docs/media/arrival_detection.gif" width="430"> | <img src="docs/media/inspection_steps.gif" width="430"> |
-| **Robot gắp thả (động học nghịch)** | **Thiết kế CAD toàn trạm** |
-| <img src="robotarm-6-axis/docs/media/robot_chu_trinh_gap_tha.gif" width="430"> | <img src="robotarm-6-axis/assets/media/cad_tram_xoay_360.gif" width="430"> |
+| Vision inspecting parcels on the real belt | Inspection steps on one label |
+|:---:|:---:|
+| <img src="docs/media/arrival_detection.gif" width="420"> | <img src="docs/media/inspection_steps.gif" width="420"> |
+| **Robot pick & place (inverse kinematics)** | **Full-station CAD model** |
+| <img src="robotarm-6-axis/docs/media/robot_chu_trinh_gap_tha.gif" width="420"> | <img src="robotarm-6-axis/assets/media/cad_tram_xoay_360.gif" width="420"> |
 
 <details>
-<summary><b>Xem giao diện phần mềm (5 tab)</b></summary>
+<summary><b>Screenshots of the station software (5 tabs)</b></summary>
 
-| Vận hành | Mô hình 3D |
-|---|---|
+| Operation | 3D model |
+|:---:|:---:|
 | <img src="docs/media/gui_1_van_hanh.png"> | <img src="docs/media/gui_2_mo_hinh_3d.png"> |
-| **Băng tải và camera** | **Robot** |
+| **Conveyor & camera** | **Robot** |
 | <img src="docs/media/gui_3_bang_tai_camera.png"> | <img src="docs/media/gui_4_robot.png"> |
-| **Phân loại và tư thế** | **Kiện lỗi vào thùng Lỗi** |
+| **Sorting & poses** | **A rejected parcel goes to the Reject bin** |
 | <img src="docs/media/gui_5_phan_loai_tu_the.png"> | <img src="docs/media/tram_van_hanh_kien_loi.gif"> |
 
 </details>
 
-## ⚙️ Hệ thống hoạt động thế nào
+## ✨ Features
+
+- **Machine vision** – QR decoding (ZXing-C++ with OpenCV fallback), courier-logo check (SIFT + RANSAC), torn-label and damaged-box detection, image-quality gate (focus, motion, glare).
+- **Automatic station cycle** – the camera stops each parcel itself, inspects it, sends good parcels to the pick point and rejects the rest; parcels that slip past the camera are reversed back for inspection.
+- **6-axis robot arm** – 3D-printed arm with 1:27 planetary gearboxes, TMC2209 drivers and a vacuum gripper; kinematics derived directly from the CAD assembly.
+- **Real-time firmware** – ESP32-S3 + FreeRTOS: synchronised joints, trapezoidal velocity profiles, 40 kHz step generation, binary protocol with CRC16.
+- **Digital twin** – PyVista 3D scene of the whole cell (real CAD meshes) that mirrors robot telemetry and conveyor state.
+- **Teach & replay** – jog the robot by hand, record points per bin, replay them for demos.
+- **Cloud logging** – results queued offline and uploaded in the background; a SQL trigger updates the order status.
+
+## ⚙️ How it works
 
 ```mermaid
 flowchart LR
-    A[Kiện đặt lên băng] --> B[Webcam 2K<br/>phát hiện kiện]
-    B -->|dừng băng qua UDP| C[Kiểm tra: QR, logo,<br/>tem rách, móp méo]
-    C -->|tra mã vận đơn| W[(Supabase)]
-    C -->|Đạt| D[Băng tải tới cảm biến<br/>dừng ở điểm gắp]
-    C -->|Lỗi| E[Thùng Lỗi]
-    D --> F[Robot 6 trục gắp<br/>thả vào thùng theo vùng]
-    F -->|ghi sorting_logs| W
-    W -->|trigger| G[Website: đơn SORTED]
+    A[Parcel placed on belt] --> B[2K webcam<br/>detects the parcel]
+    B -->|STOP over UDP| C[Inspection: QR, logo,<br/>torn label, damage]
+    C -->|look up waybill| W[(Supabase)]
+    C -->|PASS| D[Belt runs to sensor<br/>stops at pick point]
+    C -->|REJECT| E[Reject bin]
+    D --> F[6-axis robot picks<br/>drops into region bin]
+    F -->|insert sorting_logs| W
+    W -->|trigger| G[Web app: order SORTED]
 ```
 
-| Lớp | Công nghệ chính | Thư mục |
+| Layer | Main technologies | Folder |
 |---|---|---|
-| Cơ khí | Robot in 3D, hộp số 1:27, đai GT2, gá camera | `robotarm-6-axis/assets/` |
-| Điện tử | ESP32-S3 + 6× TMC2209, ESP32 + W5500 + BTS7960, cảm biến quang | `dien-dien-tu/` |
-| Firmware | FreeRTOS, profile vận tốc hình thang, giao thức nhị phân CRC16 | `robotarm-6-axis/robotarmver2/`, `…/MachineVision/firmware/` |
-| Động học | PoE từ CAD, IK Damped Least Squares, khóa khớp J2 | `robotarm-6-axis/kinematics_poe.py` |
-| Vision | OpenCV, ZXing (QR), SIFT + RANSAC (logo), phát hiện hư hỏng | `Webcamandconveyor/too/MachineVision/` |
-| Giao diện + điều phối | PyQt6, PyVista digital twin, bộ tuần tự gắp thả | `SortingStation/`, `robotarm-6-axis/main.py` |
-| Web | Supabase, trigger SQL, website quản lý đơn | `web-server/` |
+| Mechanical | 3D-printed arm, 1:27 gearboxes, GT2 belts, camera gantry | `robotarm-6-axis/assets/` |
+| Electronics | ESP32-S3 + 6× TMC2209, ESP32 + W5500 + BTS7960, optical sensor | `dien-dien-tu/` |
+| Firmware | FreeRTOS, trapezoidal profiles, binary protocol + CRC16 | `robotarm-6-axis/robotarmver2/`, `…/MachineVision/firmware/` |
+| Kinematics | Product of Exponentials from CAD, Damped-Least-Squares IK, joint locking | `robotarm-6-axis/kinematics_poe.py` |
+| Vision | OpenCV, ZXing, SIFT + RANSAC, damage detection | `Webcamandconveyor/too/MachineVision/` |
+| Station software | PyQt6, PyVista digital twin, pick-and-place sequencer | `SortingStation/`, `robotarm-6-axis/main.py` |
+| Web | Supabase (PostgreSQL), SQL triggers, order-management website | `web-server/` |
 
-## 📊 Kết quả
+## 📊 Results
 
-| Hạng mục | Kết quả |
+| Test | Result |
 |---|---|
-| Đọc QR trên kiện tốt (băng tải thật) | 100 % |
-| Kiện lỗi (tem rách, QR mờ, QR in nhòe) | Tất cả bị loại đúng, rơi vào thùng Lỗi |
-| Hai kiện sát nhau | Băng chạy lùi đưa kiện về kiểm tra lại: 3/3 đạt |
-| Động học nghịch | 200/200 điểm thử hội tụ, sai số 0.000 mm trên mô hình |
-| Ghi lên web | Trigger chuyển đơn sang `SORTED`, kiểm trên database thật |
-| Kiểm thử tự động | Hơn 200 test (Vision, giao tiếp, mô hình robot, bộ tuần tự) |
+| QR read rate on good parcels (real belt) | 100 % |
+| Defective parcels (torn label, blurred / smeared QR) | All rejected into the Reject bin |
+| Two parcels touching each other | Belt reverses the second one for re-inspection: 3/3 PASS |
+| Inverse kinematics | 200/200 test points converged, 0.000 mm error on the model |
+| Cloud logging | Trigger switches orders to `SORTED`, verified on the live database |
+| Automated tests | 200+ (vision, communication, robot model, sequencer) |
 
-## 👥 Thành viên và phân công
+## 🚀 Getting started
 
-| | Thành viên | Phụ trách | Phần đóng góp chính |
-|---|---|---|---|
-| 🛠️ | **<Tên thành viên 1>** ([@github-1](https://github.com/)) | Cơ khí – CAD | Thiết kế, sửa và in 3D cánh tay, gá giác hút, lắp ráp toàn trạm → [README CAD](robotarm-6-axis/assets/README.md) |
-| 🧮 | **<Tên thành viên 2>** ([@github-2](https://github.com/)) | Động học + firmware robot | Mô hình PoE, IK, firmware ESP32-S3 chuyển động, nạp và hiệu chỉnh robot → [README robot](robotarm-6-axis/README.md) |
-| ⚡ | **<Tên thành viên 3>** ([@github-3](https://github.com/)) | Điện – điện tử + web server | Mạch điều khiển robot và băng tải, danh sách linh kiện, database Supabase và website → [README điện](dien-dien-tu/README.md) · [README web](web-server/README.md) |
-| 👁️ | **Nguyễn Hoàng Khánh** ([@nguyenhoangkhanh19082005-collab](https://github.com/nguyenhoangkhanh19082005-collab)) | Vision, giao diện, điều khiển băng tải | Pipeline Vision, GUI trạm hợp nhất + GUI robot, digital twin, firmware ESP32 băng tải và giao thức UDP, bộ tuần tự gắp thả → [README Vision](Webcamandconveyor/too/MachineVision/README.md) · [README trạm](SortingStation/README.md) |
-
-## 📁 Cấu trúc repository
-
-```text
-.
-├── robotarm-6-axis/                 Cánh tay robot
-│   ├── assets/  src/cad/  research/   ← TV1: CAD, script sinh chi tiết, phân tích
-│   ├── kinematics_poe.py  donghoc.py  ← TV2: động học
-│   ├── robotarmver2/                  ← TV2: firmware ESP32-S3
-│   ├── docs/                          ← TV2: tài liệu động học, firmware (PDF)
-│   └── main.py  uis/  robot_simulation.py  ← TV4: GUI điều khiển robot + digital twin
-├── Webcamandconveyor/too/MachineVision/
-│   ├── src/machine_vision/            ← TV4: Vision + GUI
-│   ├── firmware/                      ← TV4: firmware ESP32 điều khiển băng tải
-│   └── hardware/                      ← TV3: sơ đồ mạch băng tải
-├── SortingStation/                    ← TV4: phần mềm trạm hợp nhất
-├── dien-dien-tu/                      ← TV3: sơ đồ mạch, linh kiện
-├── web-server/                        ← TV3: website + database
-└── docs/media/                        ← ảnh động, ảnh giao diện cho README
-```
-
-> Giữ nguyên cấu trúc này: `SortingStation` tìm 2 phần còn lại theo đường dẫn tương đối trong `SortingStation/config/station.yaml`.
-
-## 🚀 Cài đặt và chạy
-
-**Yêu cầu:** Windows 10/11, Python 3.12, Git. Phần cứng không bắt buộc: thiếu camera, robot hay băng tải thì phần mềm tự chạy chế độ mô phỏng.
+**Requirements:** Windows 10/11, Python 3.12, Git. No hardware needed – without a camera, robot or conveyor the software runs in simulation mode.
 
 ```powershell
 git clone https://github.com/nguyenhoangkhanh19082005-collab/vision-robotic-parcel-sorting.git
@@ -148,31 +155,64 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e "Webcamandconveyor\too\MachineVision[dev,database]"
 ```
 
-| Việc | Lệnh (từ thư mục gốc repo) |
+| Task | Command (from the repository root) |
 |---|---|
-| Trạm hợp nhất (khuyên dùng) | `SortingStation\run_station.bat` |
-| GUI robot riêng | `cd robotarm-6-axis` rồi `..\.venv\Scripts\python.exe main.py` |
-| GUI Vision riêng | `Webcamandconveyor\too\MachineVision\run_vision_gui.bat` |
-| Chạy test | `cd SortingStation` rồi `..\.venv\Scripts\python.exe -m pytest -q` |
-| Quay lại ảnh động README | `..\.venv\Scripts\python.exe SortingStation\scripts\quay_gif_demo.py` |
+| Run the integrated station (recommended) | `SortingStation\run_station.bat` |
+| Robot GUI only | `cd robotarm-6-axis` then `..\.venv\Scripts\python.exe main.py` |
+| Vision GUI only | `Webcamandconveyor\too\MachineVision\run_vision_gui.bat` |
+| Run tests | `cd SortingStation` then `..\.venv\Scripts\python.exe -m pytest -q` |
+| Re-record the README GIFs | `.\.venv\Scripts\python.exe SortingStation\scripts\quay_gif_demo.py` |
 
-Muốn ghi kết quả lên web: tạo `Webcamandconveyor\too\MachineVision\.env` từ `.env.example` (URL và key Supabase). Thiếu file này, phần mềm chạy ở chế độ thử cục bộ.
+To log results to the cloud, create `Webcamandconveyor\too\MachineVision\.env` from `.env.example` (Supabase URL and key). Without it the software runs in local test mode.
 
-## 📚 Tài liệu
+## 📁 Repository structure
 
-| Tài liệu | Dành cho |
+```text
+.
+├── robotarm-6-axis/                     6-axis robot arm
+│   ├── assets/  src/cad/  research/       ← Mechanical: CAD, part generators, analysis
+│   ├── kinematics_poe.py  donghoc.py      ← Kinematics
+│   ├── robotarmver2/                      ← Robot firmware (ESP32-S3)
+│   ├── docs/                              ← Kinematics & firmware guides (PDF)
+│   └── main.py  uis/  robot_simulation.py ← Robot control GUI + digital twin
+├── Webcamandconveyor/too/MachineVision/
+│   ├── src/machine_vision/                ← Vision pipeline + GUI
+│   ├── firmware/                          ← Conveyor firmware (ESP32)
+│   └── hardware/                          ← Conveyor schematic
+├── SortingStation/                        ← Integrated station software
+├── dien-dien-tu/                          ← Electronics: schematics, pinout, parts list
+├── web-server/                            ← Website + database
+└── docs/media/                            ← GIFs and screenshots for this README
+```
+
+> Keep this layout: `SortingStation` locates the other two projects through relative paths in `SortingStation/config/station.yaml`.
+
+## 👥 Team
+
+| | Member | Role | Main contributions |
+|---|---|---|---|
+| 🛠️ | **&lt;Member 1&gt;** ([@github-1](https://github.com/)) | Mechanical design – CAD | Arm redesign for geared motors, belt tensioners, gripper mount, full-station assembly, print files → [CAD README](robotarm-6-axis/assets/README.md) |
+| 🧮 | **&lt;Member 2&gt;** ([@github-2](https://github.com/)) | Robot kinematics & firmware | PoE model, inverse kinematics, ESP32-S3 motion firmware, flashing & joint calibration → [Robot README](robotarm-6-axis/README.md) |
+| ⚡ | **&lt;Member 3&gt;** ([@github-3](https://github.com/)) | Electronics & server | Robot and conveyor control boards, parts list, Supabase database and website → [Electronics](dien-dien-tu/README.md) · [Web](web-server/README.md) |
+| 👁️ | **Nguyễn Hoàng Khánh** ([@nguyenhoangkhanh19082005-collab](https://github.com/nguyenhoangkhanh19082005-collab)) | Vision, GUI & conveyor control | Vision pipeline, integrated station GUI and robot GUI, digital twin, conveyor firmware & UDP protocol, pick-and-place sequencer → [Vision](Webcamandconveyor/too/MachineVision/README.md) · [Station](SortingStation/README.md) |
+
+Want to know how each member uploads their part? See [docs/MEMBER_UPLOAD_GUIDE.md](docs/MEMBER_UPLOAD_GUIDE.md).
+
+## 📚 Documentation
+
+| Document | For |
 |---|---|
-| [Hướng dẫn cho người mới](HUONG_DAN_NGUOI_MOI.md) | Cài đặt, bản đồ code, cách sửa code |
-| [Hướng dẫn vận hành trạm](SortingStation/docs/HUONG_DAN_VAN_HANH.md) | Chạy trạm thật từng bước |
-| [Động học robot (PDF)](robotarm-6-axis/docs/Huong_dan_dong_hoc_robot_6_truc.pdf) | FK, IK, Jacobian, DH và PoE |
-| [Firmware robot (PDF)](robotarm-6-axis/docs/Huong_dan_firmware_robot_6_truc.pdf) | Chuyển động, driver, giao tiếp |
-| [Thiết kế CAD](robotarm-6-axis/assets/README.md) | Quá trình thiết kế, file in 3D |
-| [Điện – điện tử](dien-dien-tu/README.md) · [Web](web-server/README.md) | Sơ đồ chân, linh kiện, database |
+| [Beginner's guide](HUONG_DAN_NGUOI_MOI.md) *(Vietnamese)* | Setup, code map, how to modify the code |
+| [Station operation guide](SortingStation/docs/HUONG_DAN_VAN_HANH.md) *(Vietnamese)* | Running the real station step by step |
+| [Robot kinematics (PDF)](robotarm-6-axis/docs/Huong_dan_dong_hoc_robot_6_truc.pdf) *(Vietnamese)* | FK, IK, Jacobian, DH vs PoE |
+| [Robot firmware (PDF)](robotarm-6-axis/docs/Huong_dan_firmware_robot_6_truc.pdf) *(Vietnamese)* | Motion control, drivers, protocol |
+| [Mechanical design](robotarm-6-axis/assets/README.md) | Design history, print files |
+| [Electronics](dien-dien-tu/README.md) · [Web server](web-server/README.md) | Pinout, parts, database |
 
-## ⚠️ Giới hạn hiện tại
-- Robot chạy **vòng hở** (không encoder): mất bước thì phải Lưu Gốc lại.
-- Khớp vai J2 bị **khóa cứng** sau khi đai J2 đứt. Robot dùng 5 khớp, đầu hút nghiêng tối đa 15°.
-- Ảnh tem thật có họ tên và số điện thoại nên **không đưa lên repo**. Các test phát lại sẽ tự bỏ qua khi thiếu dữ liệu.
+## ⚠️ Known limitations
+- The robot is **open-loop** (no encoders): after a missed step, the zero pose must be saved again.
+- The shoulder joint **J2 is locked** after its belt broke; the arm works with 5 joints and the gripper may tilt up to 15°.
+- Real label photos contain names and phone numbers, so they are **not** in the repository; replay tests are skipped when the data is missing.
 
-## 🙏 Ghi công
-Thiết kế cánh tay gốc `Roboter.STEP` và các thư viện mã nguồn mở được ghi trong [README CAD](robotarm-6-axis/assets/README.md#7-nguồn-tham-khảo-và-ghi-công). Đồ án môn Nhập môn Cơ điện tử, 2026.
+## 🙏 Acknowledgements
+The original arm design `Roboter.STEP` and the open-source tools we used are credited in the [CAD README](robotarm-6-axis/assets/README.md#7-references-and-credits). Course project — *Introduction to Mechatronics*, 2026.

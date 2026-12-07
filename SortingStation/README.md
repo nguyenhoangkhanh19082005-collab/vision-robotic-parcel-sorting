@@ -1,84 +1,90 @@
-# SortingStation — Trạm phân loại kiện hàng hợp nhất
+<p align="right"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
-Ghép hai giao diện có sẵn thành **một ứng dụng PyQt6**:
+# SortingStation — integrated parcel sorting cell
 
-| Nguồn | Vị trí (giữ nguyên, không di chuyển) | Vai trò trong app chung |
+![PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52?logo=qt&logoColor=white)
+![PyVista](https://img.shields.io/badge/3D-PyVista%20%2F%20VTK-F59E0B)
+![Tests](https://img.shields.io/badge/tests-22%20passing-4FB985)
+
+> **Owner:** Nguyễn Hoàng Khánh (vision, GUI & conveyor control). See the [main README](../README.md) for the whole team.
+
+SortingStation merges the existing applications into **one PyQt6 program** and adds the whole-cell digital twin and the pick-and-place sequencer.
+
+<p align="center"><img src="../docs/media/gui_2_mo_hinh_3d.png" width="860" alt="3D model tab"></p>
+
+| Source | Location (kept in place) | Role in the integrated app |
 |---|---|---|
-| MachineVision (camera, QR, logo, tem, băng tải ESP32 UDP, chu trình tự động, gửi Supabase) | `..\Webcamandconveyor\too\MachineVision` | Trang Vận hành, tab Băng tải & camera |
-| GUI robot 6 trục AURA-6 (jog, MoveL, kết nối USB, lưu gốc; firmware hiện tắt LAN) | `..\robotarm-6-axis` (bản chạy của `Changes\`) | Tab Robot |
-| Digital twin toàn trạm + bộ tuần tự phân loại | `sorting_station\` | Tab Mô hình 3D, Phân loại & tư thế; mô hình thu gọn và thẻ Robot trên trang Vận hành |
+| MachineVision: camera, QR, logo, label checks, ESP32 conveyor over UDP, automatic cycle, Supabase upload | `../Webcamandconveyor/too/MachineVision` | *Operation* page, *Conveyor & camera* tab |
+| 6-axis robot GUI: jog, MoveL, USB connection, zero calibration, teach & replay | `../robotarm-6-axis` | *Robot* tab |
+| Whole-cell digital twin + sorting sequencer | `sorting_station/` | *3D model* and *Sorting & poses* tabs, compact twin and robot card on the *Operation* page |
 
-GUI robot chỉ sửa 1 chỗ trong `main.py` (đường dẫn URDF tuyệt đối, xem `logs\CHANGELOG.md`).
+**Step-by-step operation guide (including how to film a demo): [docs/HUONG_DAN_VAN_HANH.md](docs/HUONG_DAN_VAN_HANH.md)** *(Vietnamese)*.
 
-**Hướng dẫn vận hành từng bước, kể cả quay video demo: [docs/HUONG_DAN_VAN_HANH.md](docs/HUONG_DAN_VAN_HANH.md).**
-
-## Chạy
+## Run
 
 ```bat
-E:\UDMT\SortingStation\run_station.bat
+SortingStation\run_station.bat
 ```
 
-hoặc `E:\UDMT\.venv\Scripts\python.exe -m sorting_station.app` từ thư mục `SortingStation`.
-Môi trường Python dùng chung: `E:\UDMT\.venv` (Python 3.12, PyQt6, PyVista/VTK, OpenCV-contrib 4.10, zxing-cpp, pyserial).
+or `..\.venv\Scripts\python.exe -m sorting_station.app` from the `SortingStation` folder. Shared Python environment: `.venv` at the repository root (Python 3.12, PyQt6, PyVista/VTK, OpenCV-contrib 4.10, zxing-cpp, pyserial).
 
-Không có camera / robot / băng tải vẫn mở được: robot chạy **MÔ PHỎNG** (chỉ twin), băng tải ở trạng thái UNKNOWN.
+No camera, robot or conveyor? It still opens: the robot runs in **SIMULATION** (twin only) and the conveyor shows `UNKNOWN`.
 
-## Giao diện (25/11/2026)
+## User interface
 
-![Trang Vận hành](../Webcamandconveyor/too/MachineVision/docs/images/gui_van_hanh.png)
+- **Header** – status of camera, vision, conveyor, robot, data and web; clock; **Stop whole station** button (a software command, not a replacement for the hardware e-stop).
+- **Parcel journey strip 1–5** – Camera inspection → To pick point → Waiting for pick → Robot drops into bin → Saved to web.
+- **Operation** – live camera | automatic run (Start, *Parcel taken* / Space, compact twin, robot card) | last parcel, shift counters, history.
+- **3D model** – large twin with the real CAD meshes of the robot, conveyor, camera gantry and bins. The robot shows the **measured** angles (ESP32-S3 telemetry) while they are fresh (< 0.5 s), otherwise the **commanded** angles.
+- **Conveyor & camera** – manual belt control with ACK, focus metrics, logo sampling.
+- **Robot** – the original robot GUI, restyled; kinematics replaced by the model that matches the twin.
+- **Sorting & poses** – cycle log, pose table, pose teaching, reach check, speed.
+- The mouse wheel never changes sliders or spin boxes, so a robot joint cannot be jogged by accident.
 
-- **Thanh tiêu đề**: trạng thái Camera, Vision, Băng tải, Robot, Dữ liệu, Web; đồng hồ; nút **Dừng toàn trạm** (lệnh phần mềm, không thay dừng khẩn phần cứng).
-- **Dải hành trình kiện 1–5**: Camera kiểm tra → Tới điểm gắp → Chờ gắp → Robot thả vào thùng → Lưu lên web. Bước đang chạy sáng màu kraft.
-- **Vận hành**: camera | chạy tự động (Bắt đầu, Đã lấy kiện/Space, mô hình trạm, thẻ Robot 6 trục) | kiện vừa kiểm tra, ca làm việc, các kiện trước.
-- **Mô hình 3D**: twin lớn (mesh CAD thật của robot, băng tải, giá camera, 3 thùng). Robot hiển thị góc **thực** (telemetry ESP32-S3) khi còn mới (< 0.5 s), ngược lại hiển thị góc **lệnh**.
-- **Băng tải & camera**: chạy băng tay (kiểm tra kết nối, tiến/lùi/dừng có ACK), chỉ số độ nét, lấy mẫu logo.
-- **Robot**: GUI robot gốc, dùng chung giao diện trạm; động học đã thay bằng mô hình khớp với twin.
-- **Phân loại & tư thế**: nhật ký chu trình, bảng tư thế, dạy tư thế, kiểm tra tầm với, tốc độ.
-- Lăn chuột không làm đổi thanh trượt hay ô số (tránh jog khớp robot ngoài ý muốn).
+## Sorting flow
 
-## Luồng phân loại
+1. Automatic run: the camera stops the parcel and inspects it → `PASS` / `REJECT` / `MANUAL_REVIEW` + `destination_bin` (the order's chute in Supabase). A `PASS` parcel travels to the pick sensor and the robot starts when the ESP32 stops the belt there; other parcels fall into the reject chute at the end of the belt.
+2. Mapping to three bins (`sorting.destination_map` and `decision_map` in `config/station.yaml`):
+   - `DONG_BANG` (Red River Delta): `PASS` parcels of hub 1 (Hanoi), 3 (Hai Phong – Quang Ninh), 5 (Nam Dinh – Thanh Hoa).
+   - `TRUNG_DU` (Midlands & Mountains): `PASS` parcels of hub 2 (Bac Ninh – Bac Giang – Lang Son), 4 (Thai Nguyen – Phu Tho).
+   - `LOI` (Reject): `REJECT`, `MANUAL_REVIEW`, hub 0 or an unknown hub. The database still distinguishes damaged / needs-review in `sorting_logs.decision`.
+3. With **Auto after INSPECT** (or the **SORT** button): conveyor forward for `conveyor_transfer_s` → STOP (waits for ACK) → robot: above pick → down → SUCK → lift → above bin → down → RELEASE → OFF → HOME.
 
-1. Chạy tự động: camera dừng kiện và kiểm tra → PASS / REJECT / MANUAL_REVIEW + `destination_bin` (sọt của đơn trong Supabase). Kiện PASS chạy tới cảm biến điểm gắp, robot bắt đầu khi ESP32 dừng băng ở đó; kiện khác rơi xuống sọt lỗi ở cuối băng.
-2. Ánh xạ sang 3 thùng (`sorting.destination_map`, `decision_map` trong `config\station.yaml`):
-   - `DONG_BANG` (Đồng bằng): kiện PASS thuộc hub 1 (Hà Nội), 3 (Hải Phòng - Quảng Ninh), 5 (Nam Định - Thanh Hóa).
-   - `TRUNG_DU` (Trung du - miền núi): kiện PASS thuộc hub 2 (Bắc Ninh - Bắc Giang - Lạng Sơn), 4 (Thái Nguyên - Phú Thọ).
-   - `LOI` (Lỗi): kiện REJECT, MANUAL_REVIEW, hub 0 hoặc hub không có trong bảng. Database vẫn phân biệt hỏng / cần xem lại ở `sorting_logs.decision`.
-3. Nếu bật **Tự động sau KIỂM TRA** (hoặc nhấn **PHÂN LOẠI**): băng tải FWD `conveyor_transfer_s` giây → STOP (chờ ACK) → robot: trên điểm gắp → hạ → HÚT → nhấc → trên thùng → hạ → NHẢ → TẮT → về HOME.
+Before running the real robot: the zero pose has been **saved**, telemetry is alive, measured angles match the commanded angles, and the conveyor is ONLINE (if used). Every pose is solved by IK and checked against joint limits before the robot moves; if the robot does not follow telemetry within `settle_timeout_s`, the cycle stops.
 
-Trước khi chạy robot thật bắt buộc: đã **Lưu Gốc**, có telemetry, góc thực khớp góc lệnh, băng tải ONLINE (nếu dùng băng tải). Mọi tư thế được giải IK và kiểm tra giới hạn khớp trước khi robot cử động; robot không bám telemetry trong `settle_timeout_s` → dừng khẩn.
+## Calibration before real runs (required)
 
-## Hiệu chuẩn trước khi chạy thật (bắt buộc)
+1. Measure `robot.tool_length_mm` (vacuum gripper) and the real layout (`layout`) – current values are estimates.
+2. *Robot* tab: jog the robot to the real pick point → *Sorting* tab, select `pick` → **RECORD CURRENT ROBOT POSE**. Repeat for `bin:DONG_BANG`, `bin:TRUNG_DU`, `bin:LOI`. Taught poses are stored in `config/taught_poses.json`.
+3. Time how long the belt takes to carry a parcel from the camera to the pick point at the PWM in use → `conveyor_transfer_s`.
+4. Try each cycle at low speed (10–15 °/s) with a hand on the motor power switch.
 
-1. Đo `robot.tool_length_mm` (đầu hút) và bố trí thực (`layout`) — giá trị hiện tại là ước lượng.
-2. Tab ROBOT: jog robot tới điểm gắp thật → tab PHÂN LOẠI chọn `pick` → **GHI TƯ THẾ ROBOT HIỆN TẠI**. Lặp lại cho `bin:DONG_BANG`, `bin:TRUNG_DU`, `bin:LOI`. Tư thế dạy lưu ở `config\taught_poses.json`.
-3. Đo thời gian băng tải đưa kiện từ camera tới điểm gắp ở PWM đang dùng → `conveyor_transfer_s`.
-4. Chạy thử từng chu trình ở tốc độ thấp (10–15 °/s), tay đặt sẵn trên công tắc ngắt nguồn động lực.
-
-## Kiểm thử
+## Tests
 
 ```bat
-cd /d E:\UDMT\SortingStation
+cd SortingStation
 ..\.venv\Scripts\python.exe -m pytest -q tests
 ..\.venv\Scripts\python.exe scripts\smoke_screenshot.py
 ```
 
-- `tests\test_robot_model.py`: mô hình trùng twin (sai khác 1e-16), Jacobian, IK khứ hồi, từ chối điểm ngoài tầm.
-- `tests\test_sorting.py`: chu trình mô phỏng/thật với robot & băng tải giả lập, thiếu ACK, robot không bám, chưa lưu gốc, dạy tư thế.
-- `scripts\smoke_screenshot.py`: mở GUI thật, chạy 1 chu trình mô phỏng, chụp ảnh các tab vào `reports\screenshots`.
+- `tests/test_robot_model.py` – model matches the twin (1e-16 difference), Jacobian, IK round trip, unreachable points rejected.
+- `tests/test_sorting.py` – simulated and real cycles with fake robot and conveyor, missing ACK, robot not following, zero pose not saved, pose teaching.
+- `scripts/smoke_screenshot.py` – opens the real GUI, runs one simulated cycle and screenshots every tab.
+- `scripts/quay_gif_demo.py` – records the README GIFs from the GUI in simulation mode.
 
-## Cấu trúc
+## Structure
 
-```
-SortingStation\
-  config\station.yaml        đường dẫn, kết nối robot, bố trí trạm, tham số phân loại
-  sorting_station\
-    app.py                   khởi động
-    main_window.py           cửa sổ hợp nhất (kế thừa MainWindow của MachineVision)
-    robot_model.py           FK/IK PoE từ trục khớp CAD (thay DH lệch)
-    robot_bridge.py          nhúng GUI robot + API điều khiển + telemetry không chặn
-    cell_state.py            trạng thái chung của trạm
-    cell_twin.py             digital twin PyVista toàn trạm
-    sorting.py               lập kế hoạch tư thế + bộ tuần tự gắp–thả
-    sorting_panel.py         giao diện phân loại
-  tests\  scripts\  reports\  logs\
+```text
+SortingStation/
+  config/station.yaml        paths, robot connection, cell layout, sorting parameters
+  sorting_station/
+    app.py                   entry point
+    main_window.py           integrated window (extends the MachineVision MainWindow)
+    robot_model.py           PoE FK/IK from the CAD joint axes
+    robot_bridge.py          embeds the robot GUI + control API + non-blocking telemetry
+    cell_state.py            shared state of the cell
+    cell_twin.py             PyVista digital twin of the whole cell
+    sorting.py               pose planning + pick-and-place sequencer
+    sorting_panel.py         sorting UI
+  tests/  scripts/  reports/  logs/
 ```
