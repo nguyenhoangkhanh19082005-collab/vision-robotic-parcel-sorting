@@ -34,7 +34,7 @@
 </p>
 
 > [!NOTE]
-> **Work in progress (Dec 2026):** team members are uploading their parts (mechanical CAD, robot kinematics & firmware, electronics & server) one by one. Some images and links below appear once every part is uploaded.
+> **Almost complete (Dec 2026):** vision, station software, robot kinematics & firmware, electronics and the database are all in the repository. The mechanical CAD (3D models and print files) is being uploaded; the CAD animation and the [CAD README](robotarm-6-axis/assets/README.md) appear once it is in.
 
 ---
 
@@ -196,11 +196,11 @@ To log results to the cloud, create `Webcamandconveyor\too\MachineVision\.env` f
 | | Member | Role | Main contributions |
 |---|---|---|---|
 | 🛠️ | **&lt;Member 1&gt;** ([@github-1](https://github.com/)) | Mechanical design – CAD | Arm redesign for geared motors, belt tensioners, gripper mount, full-station assembly, print files → [CAD README](robotarm-6-axis/assets/README.md) |
-| 🧮 | **&lt;Member 2&gt;** ([@github-2](https://github.com/)) | Robot kinematics & firmware | PoE model, inverse kinematics, ESP32-S3 motion firmware, flashing & joint calibration → [Robot README](robotarm-6-axis/README.md) |
-| ⚡ | **&lt;Member 3&gt;** ([@github-3](https://github.com/)) | Electronics & server | Robot and conveyor control boards, parts list, Supabase database and website → [Electronics](dien-dien-tu/README.md) · [Web](web-server/README.md) |
 | 👁️ | **Nguyễn Hoàng Khánh** ([@nguyenhoangkhanh19082005-collab](https://github.com/nguyenhoangkhanh19082005-collab)) | Vision, GUI & conveyor control | Vision pipeline, integrated station GUI and robot GUI, digital twin, conveyor firmware & UDP protocol, pick-and-place sequencer → [Vision](Webcamandconveyor/too/MachineVision/README.md) · [Station](SortingStation/README.md) |
+| 🧮 | | Robot kinematics & firmware | PoE model from CAD, inverse kinematics with a locked joint, ESP32-S3 motion firmware, flashing & joint calibration → [Robot README](robotarm-6-axis/README.md) |
+| ⚡ | | Electronics & server | Robot and conveyor control wiring, parts list, Supabase database, trigger and views → [Electronics](dien-dien-tu/README.md) · [Web & database](web-server/README.md) |
 
-Want to know how each member uploads their part? See [docs/MEMBER_UPLOAD_GUIDE.md](docs/MEMBER_UPLOAD_GUIDE.md).
+The repository owner also took over the kinematics, firmware, electronics and server parts. Uploading the CAD part: [docs/MEMBER_UPLOAD_GUIDE.md](docs/MEMBER_UPLOAD_GUIDE.md).
 
 ## 📚 Documentation
 

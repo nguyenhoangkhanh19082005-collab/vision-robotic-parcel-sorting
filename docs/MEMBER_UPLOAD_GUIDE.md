@@ -1,7 +1,7 @@
 # Member upload guide (for AI coding agents)
 
 > 🇻🇳 **Cho thành viên:** mở AI Agent của bạn (Claude Code, Cursor, Copilot Agent…) trong một thư mục trống, dán **toàn bộ file này** vào khung chat, rồi thêm một dòng:
-> `I am TV1` (hoặc `TV2`, `TV3`). `GitHub username: <username>`. `GitHub email: <email>`. `Display name: <Họ và tên>`.
+> `I am TV1`. `GitHub username: <username>`. `GitHub email: <email>`. `Display name: <Họ và tên>`.
 > Agent sẽ làm hết; bạn chỉ cần đăng nhập GitHub khi được hỏi và xác nhận trước khi push.
 
 ---
@@ -15,9 +15,9 @@
 | Code | Member | Area | Staging branch | Files |
 |---|---|---|---|---|
 | TV1 | _(member 1)_ | Mechanical design – CAD | `upload/tv1-co-khi-cad` | 334 |
-| TV2 | _(member 2)_ | Robot kinematics & firmware | `upload/tv2-dong-hoc-firmware` | 60 |
-| TV3 | _(member 3)_ | Electronics & server | `upload/tv3-dien-dien-tu-server` | 8 (+ own additions) |
-| TV4 | Nguyễn Hoàng Khánh | Vision, GUI & conveyor control | already on `main` | — |
+| TV4 | Nguyễn Hoàng Khánh | Vision, GUI & conveyor control, robot kinematics & firmware, electronics & server | already on `main` | — |
+
+> **Dec 2026:** the TV2 and TV3 parts were uploaded by the owner (only TV1 is still to come). If you are asked to upload TV2 or TV3, stop: those files are already on `main`.
 
 Members can upload in any order: the parts do not share files.
 
@@ -55,16 +55,16 @@ git fetch origin
 
 ## 4. Bring your files over from the staging branch
 
-Set the branch for your code (example: TV2):
+Set the staging branch:
 
 ```bash
-BR=origin/upload/tv2-dong-hoc-firmware   # TV1: origin/upload/tv1-co-khi-cad | TV3: origin/upload/tv3-dien-dien-tu-server
+BR=origin/upload/tv1-co-khi-cad
 git diff -z --name-only --diff-filter=A --output=.git/upload_files.txt $(git merge-base origin/main $BR) $BR
 git restore --source=$BR --worktree --pathspec-from-file=.git/upload_files.txt --pathspec-file-nul
 git status --short -uall | wc -l         # must equal the file count in the table of section 0
 ```
 
-PowerShell (Windows): `$BR = "origin/upload/tv2-dong-hoc-firmware"`, replace `$(git merge-base origin/main $BR)` with `(git merge-base origin/main $BR)`, count files with `(git status --short -uall | Measure-Object -Line).Lines`, and use `Select-String` instead of `grep` in section 7. The file list is written with `--output`, so PowerShell cannot corrupt it.
+PowerShell (Windows): `$BR = "origin/upload/tv1-co-khi-cad"`, replace `$(git merge-base origin/main $BR)` with `(git merge-base origin/main $BR)`, count files with `(git status --short -uall | Measure-Object -Line).Lines`, and use `Select-String` instead of `grep` in section 7. The file list is written with `--output`, so PowerShell cannot corrupt it.
 
 The list contains **only the files added by the staging branch**, so other members' files are never touched even if `main` has moved on.
 
@@ -81,20 +81,6 @@ For each group of your code: `git add <paths>` then `git commit -m "<message>"`.
 | 4 | `robotarm-6-axis/assets/CAD_tram_tong SortingStation/assets/station_equipment Webcamandconveyor/too/MachineVision/assets/station_twin` | `cad: full-station assembly and equipment models` |
 | 5 | `robotarm-6-axis/src robotarm-6-axis/research robotarm-6-axis/reports robotarm-6-axis/Changes` | `cad: part generator scripts, CAD analysis and collision checks` |
 | 6 | `robotarm-6-axis/assets/README.md robotarm-6-axis/assets/README.vi.md robotarm-6-axis/assets/media` | `docs: mechanical design README and 360° station animation` |
-
-### TV2 – Robot kinematics & firmware
-| # | `git add` | Commit message |
-|---|---|---|
-| 1 | `robotarm-6-axis/kinematics_poe.py robotarm-6-axis/dong_hoc_step.py robotarm-6-axis/donghoc.py robotarm-6-axis/trajectory.py robotarm-6-axis/gcode_parser.py robotarm-6-axis/src robotarm-6-axis/reports SortingStation/sorting_station/robot_model.py SortingStation/tests/test_robot_model.py` | `kinematics: PoE model from CAD, damped least-squares IK, DH reference` |
-| 2 | `robotarm-6-axis/robotarmver2` | `firmware: ESP32-S3 six-joint controller with trapezoidal profiles and TMC2209` |
-| 3 | `robotarm-6-axis/tests` | `test: per-motor test sketches and joint calibration tool` |
-| 4 | `robotarm-6-axis/docs robotarm-6-axis/README.md robotarm-6-axis/README.vi.md robotarm-6-axis/Changes` | `docs: kinematics and firmware guides, robot README` |
-
-### TV3 – Electronics & server
-| # | `git add` | Commit message |
-|---|---|---|
-| 1 | `dien-dien-tu Webcamandconveyor/too/MachineVision/hardware` | `hardware: schematics, ESP32 pinout and parts list` |
-| 2 | `web-server Webcamandconveyor/too/MachineVision/docs` | `server: Supabase schema, triggers, views and web README` |
 
 Finally, sweep up anything left and verify:
 
@@ -138,15 +124,13 @@ git push origin HEAD:main
 | Code | Task | Where |
 |---|---|---|
 | TV1 | Photos of the real printed and assembled robot; name and link of the original `Roboter.STEP` author | `robotarm-6-axis/assets/media/`, the `<!-- MEDIA -->` / `<!-- Member 1 … -->` markers in `robotarm-6-axis/assets/README.md` |
-| TV2 | Video of the real robot running a cycle (drag-and-drop an mp4 < 10 MB into the README on github.com) | `robotarm-6-axis/README.md` |
-| TV3 | Robot board schematic (EasyEDA → Export PNG), photos of the boards; **website source code** (without `.env` or `*.db`) or `git submodule add <web repo URL> web-server/app`; GIF of the web app | `dien-dien-tu/media/`, `web-server/`, the *(to fill)* cells and `<!-- MEDIA -->` markers |
 
 ---
 
 ### For the repository owner
-1. Settings → Collaborators → **Add people**: invite TV1, TV2, TV3 with *Write* access.
-2. Send this file to the three members.
-3. When all three have pushed:
-   - remove the "Work in progress" note from `README.md` and the 🚧 line from `README.vi.md`;
-   - delete the staging branches: `git push origin --delete upload/tv1-co-khi-cad upload/tv2-dong-hoc-firmware upload/tv3-dien-dien-tu-server`;
+1. Settings → Collaborators → **Add people**: invite TV1 with *Write* access.
+2. Send this file to TV1.
+3. When TV1 has pushed:
+   - remove the "Almost complete" note from `README.md` and the 🚧 line from `README.vi.md`;
+   - delete the staging branches: `git push origin --delete upload/tv1-co-khi-cad`;
    - check the Contributors page.

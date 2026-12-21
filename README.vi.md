@@ -27,7 +27,7 @@
 
 ---
 
-> 🚧 **Đang hoàn thiện (12/2026):** các thành viên đang lần lượt upload phần cơ khí – CAD, động học – firmware robot, điện – điện tử – server. Một số ảnh và liên kết bên dưới sẽ hiện đầy đủ khi upload xong.
+> 🚧 **Sắp hoàn thiện (12/2026):** Vision, phần mềm trạm, động học – firmware robot, điện – điện tử và database đã có đủ trong repo. Phần cơ khí – CAD (mô hình 3D, file in) đang được upload; ảnh động CAD và [README CAD](robotarm-6-axis/assets/README.vi.md) sẽ hiện khi upload xong.
 
 ## 📌 Giới thiệu
 
@@ -114,9 +114,11 @@ flowchart LR
 | | Thành viên | Phụ trách | Phần đóng góp chính |
 |---|---|---|---|
 | 🛠️ | **<Tên thành viên 1>** ([@github-1](https://github.com/)) | Cơ khí – CAD | Thiết kế, sửa và in 3D cánh tay, gá giác hút, lắp ráp toàn trạm → [README CAD](robotarm-6-axis/assets/README.vi.md) |
-| 🧮 | **<Tên thành viên 2>** ([@github-2](https://github.com/)) | Động học + firmware robot | Mô hình PoE, IK, firmware ESP32-S3 chuyển động, nạp và hiệu chỉnh robot → [README robot](robotarm-6-axis/README.vi.md) |
-| ⚡ | **<Tên thành viên 3>** ([@github-3](https://github.com/)) | Điện – điện tử + web server | Mạch điều khiển robot và băng tải, danh sách linh kiện, database Supabase và website → [README điện](dien-dien-tu/README.vi.md) · [README web](web-server/README.vi.md) |
 | 👁️ | **Nguyễn Hoàng Khánh** ([@nguyenhoangkhanh19082005-collab](https://github.com/nguyenhoangkhanh19082005-collab)) | Vision, giao diện, điều khiển băng tải | Pipeline Vision, GUI trạm hợp nhất + GUI robot, digital twin, firmware ESP32 băng tải và giao thức UDP, bộ tuần tự gắp thả → [README Vision](Webcamandconveyor/too/MachineVision/README.vi.md) · [README trạm](SortingStation/README.vi.md) |
+| 🧮 | | Động học + firmware robot | Mô hình PoE lấy từ CAD, IK khi khóa khớp, firmware ESP32-S3 chuyển động, nạp và hiệu chỉnh robot → [README robot](robotarm-6-axis/README.vi.md) |
+| ⚡ | | Điện – điện tử + web server | Sơ đồ đấu dây robot và băng tải, danh sách linh kiện, database Supabase, trigger và view → [README điện](dien-dien-tu/README.vi.md) · [README web](web-server/README.vi.md) |
+
+Chủ repo đảm nhận thêm phần động học, firmware, điện – điện tử và server. Hướng dẫn upload phần CAD: [docs/MEMBER_UPLOAD_GUIDE.md](docs/MEMBER_UPLOAD_GUIDE.md).
 
 ## 📁 Cấu trúc repository
 
