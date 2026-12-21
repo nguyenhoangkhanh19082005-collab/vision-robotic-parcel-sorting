@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hướng dẫn firmware robot 6 trục</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.6pt; line-height: 1.5; color: #1b1f24; }
+  h1 { font-size: 21pt; margin: 0 0 4px; color: #7a2e12; }
+  h2 { font-size: 14.5pt; color: #7a2e12; border-bottom: 2px solid #7a2e12; padding-bottom: 3px; margin-top: 22px; page-break-after: avoid; }
+  h3 { font-size: 11.8pt; color: #b0471b; margin: 14px 0 4px; page-break-after: avoid; }
+  p { margin: 5px 0; }
+  .sub { color: #555; font-size: 10.5pt; }
+  .box { border: 1px solid #e2cbbd; background: #fbf5f1; border-radius: 6px; padding: 8px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .key { border-left: 4px solid #e0a100; background: #fff8e6; padding: 6px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .warn { border-left: 4px solid #d1242f; background: #fdeeee; padding: 6px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .say { border-left: 4px solid #26a269; background: #eef8f1; padding: 6px 12px; margin: 8px 0; page-break-inside: avoid; }
+  .f { font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-size: 12pt; text-align: center; margin: 8px 0; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9.6pt; background: #f1eeec; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.9pt; line-height: 1.35; background: #f6f4f2; border: 1px solid #e0dad5; padding: 7px 10px; border-radius: 5px; white-space: pre-wrap; page-break-inside: avoid; margin: 6px 0; }
+  pre .c { color: #2e7d32; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 9.7pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #cfc6bf; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #f1e5dd; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  img { display: block; margin: 6px auto; }
+  .cap { text-align: center; font-size: 9.4pt; color: #555; margin-top: -2px; }
+  .layers { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 8px 0; page-break-inside: avoid; }
+  .layers div { border: 1px solid #d8b8a5; border-radius: 6px; padding: 5px 10px; font-size: 9.6pt; }
+  .l1 { background: #fdf2ea; } .l2 { background: #fbe6d8; } .l3 { background: #f8d9c4; } .l4 { background: #f4c9ad; }
+  .flow { display: flex; gap: 6px; align-items: stretch; margin: 8px 0; page-break-inside: avoid; }
+  .flow div { flex: 1; border: 1px solid #d8b8a5; background: #fdf2ea; border-radius: 6px; padding: 5px 6px; font-size: 9.2pt; text-align: center; }
+  .flow span { align-self: center; color: #7a2e12; font-weight: bold; }
+  .pb { page-break-before: always; }
+  ol, ul { margin: 4px 0 4px 20px; padding: 0; }
+  li { margin: 2px 0; }
+  .qa h3 { color: #1f5fbf; }
+</style>
+</head>
+<body>
+
+<h1>Hướng dẫn FIRMWARE – Robot 6 trục (ESP32-S3)</h1>
+<p class="sub">Tài liệu cho người mới bắt đầu phụ trách firmware. Trọng tâm là <b>phần chuyển động</b>: từ lúc nhận 6 góc khớp từ máy tính
+đến khi động cơ quay. Nội dung bám đúng file <code>robotarmver2/robotarmver2.ino</code> (khoảng 1200 dòng, bản 24/11/2026). Các hình chuyển động
+được vẽ bằng script <code>docs/huong_dan_firmware/mo_phong_chuyen_dong.py</code>, chép lại đúng thuật toán của firmware.</p>
+
+<div class="box">
+<b>Đọc nhanh trong 1 phút</b>
+<ul>
+<li>Firmware chạy trên <b>ESP32-S3</b>, điều khiển 6 động cơ bước qua 6 driver <b>TMC2209</b> (chân STEP/DIR để phát xung, UART để cài dòng và vi bước), cùng bơm hút và van qua module L298N.</li>
+<li>Máy tính gửi <b>6 góc khớp (độ)</b> qua USB. Firmware <b>không</b> giải động học. Nó đổi góc ra số bước: <code>bước = round(góc × bước/độ)</code>.</li>
+<li>Chuyển động có 3 tầng:
+ <ol>
+ <li><b>moveSynchronized</b>: chọn tốc độ từng khớp để các khớp cùng tới đích.</li>
+ <li><b>ProfileTask</b> (1 kHz): tạo profile vận tốc <b>hình thang</b>.</li>
+ <li><b>Ngắt timer</b> (40 kHz): phát từng xung STEP.</li>
+ </ol></li>
+<li>Robot chạy <b>vòng hở</b>: vị trí "thực" gửi về chỉ là số xung đã phát. Không có encoder.</li>
+</ul>
+</div>
+
+<h3>Mục lục</h3>
+<ol>
+<li>Kiến thức nền: động cơ bước, driver, vi bước</li>
+<li>Phần cứng và sơ đồ chân</li>
+<li>Cấu trúc chương trình: các luồng chạy song song</li>
+<li>Đổi góc khớp sang số bước</li>
+<li><b>Chuyển động (trọng tâm)</b>: nhận lệnh, đồng bộ khớp, profile hình thang, phát xung</li>
+<li>Cấu hình driver TMC2209 và dòng điện</li>
+<li>Giao tiếp với máy tính: gói tin, CRC16, lệnh chữ</li>
+<li>Giác hút, chế độ AUTO, bộ nhớ Flash</li>
+<li>Biên dịch, nạp và quy trình an toàn</li>
+<li>Lỗi thường gặp và cách chẩn đoán</li>
+<li>Câu hỏi vấn đáp</li>
+<li>Bảng tra hàm</li>
+</ol>
+
+<h2>1. Kiến thức nền: động cơ bước, driver, vi bước</h2>
+<table>
+<tr><th style="width:24%">Khái niệm</th><th>Giải thích</th></tr>
+<tr><td>Động cơ bước (stepper)</td><td>Mỗi xung điều khiển làm trục quay một góc cố định. Động cơ NEMA17 loại 1.8° cần <b>200 bước đủ</b> cho 1 vòng. Không cần cảm biến vẫn biết đã quay bao nhiêu, nếu không bị <b>mất bước</b>.</td></tr>
+<tr><td>Driver TMC2209</td><td>Mạch công suất cấp dòng cho 2 cuộn dây động cơ. Nhận 2 tín hiệu: <b>STEP</b> (mỗi cạnh lên là một bước) và <b>DIR</b> (chiều quay). Chân <b>EN</b> mức thấp thì driver hoạt động.</td></tr>
+<tr><td>Vi bước (microstep)</td><td>Driver chia 1 bước đủ thành 8 hoặc 16 bước nhỏ bằng cách cấp dòng dạng sin. Động cơ chạy êm hơn, độ phân giải cao hơn, nhưng cần nhiều xung hơn.</td></tr>
+<tr><td>Dòng RMS, dòng giữ</td><td>Mô-men tỉ lệ với dòng. Dòng cao thì khỏe hơn nhưng nóng hơn. Khi đứng yên, driver hạ xuống "dòng giữ" (<code>HOLD_MULT</code> × dòng chạy).</td></tr>
+<tr><td>Mất bước</td><td>Tải hoặc gia tốc quá lớn khiến rotor không theo kịp từ trường. Firmware vẫn đếm xung nhưng trục không quay, nên vị trí sai mà không ai biết. Đây là lý do cần <b>profile tăng/giảm tốc</b>.</td></tr>
+<tr><td>Hộp số, đai</td><td>Giảm tốc để tăng mô-men. Ví dụ J1: hộp số hành tinh 1:27 nhân đai 20T→60T (×3) = <b>81</b>. Động cơ quay 81 vòng thì khớp quay 1 vòng.</td></tr>
+<tr><td>Vòng hở / vòng kín</td><td>Vòng hở: ra lệnh và tin là đã tới. Vòng kín: có encoder đo lại và sửa sai. Robot này là <b>vòng hở</b>.</td></tr>
+</table>
+
+<h2>2. Phần cứng và sơ đồ chân</h2>
+<table>
+<tr><th>Khớp</th><th class="n">STEP</th><th class="n">DIR</th><th>UART TMC2209</th><th>Động cơ / truyền động</th><th class="n">Dòng chạy (mA)</th></tr>
+<tr><td>J1 đế</td><td class="n">GPIO1</td><td class="n">GPIO2</td><td>UART1, địa chỉ 0</td><td>42STH38 + hộp số 1:27, đai ×3</td><td class="n">1500</td></tr>
+<tr><td>J2 vai</td><td class="n">GPIO4</td><td class="n">GPIO5</td><td>UART1, địa chỉ 1</td><td>42STH38 + 1:27, đai ×4</td><td class="n">500 (trần 700)</td></tr>
+<tr><td>J3 khuỷu</td><td class="n">GPIO6</td><td class="n">GPIO7</td><td>UART1, địa chỉ 2</td><td>42STH38 + 1:27, đai ×3</td><td class="n">1770</td></tr>
+<tr><td>J4 xoay cẳng tay</td><td class="n">GPIO15</td><td class="n">GPIO16</td><td>UART2, địa chỉ 0</td><td>17HS13-0404S + PG5 5.18</td><td class="n">400</td></tr>
+<tr><td>J5 gập cổ tay</td><td class="n">GPIO40</td><td class="n">GPIO41</td><td>UART2, địa chỉ 1</td><td>17PM-K4xx, đai 2.5</td><td class="n">1400</td></tr>
+<tr><td>J6 xoay đầu hút</td><td class="n">GPIO38</td><td class="n">GPIO39</td><td>UART2, địa chỉ 2</td><td>17HS3401, trực tiếp 1:1</td><td class="n">900</td></tr>
+</table>
+<ul>
+<li><b>EN chung</b> cả 6 driver: GPIO14, đặt LOW lúc khởi động (driver luôn bật, động cơ luôn giữ).</li>
+<li><b>UART1</b> (RX 17, TX 18) nối driver J1–J3. <b>UART2</b> (RX 8, TX 9) nối J4–J6. Mỗi bus có 3 driver, phân biệt bằng địa chỉ 0, 1, 2 đặt qua chân MS1/MS2.</li>
+<li><b>Bơm hút</b> GPIO10, <b>van điện từ</b> GPIO11, qua module L298N (mức HIGH là bật). Vì vậy Ethernet W5500, vốn dùng cùng chân SPI, bị tắt (<code>USE_W5500 0</code>). Robot chỉ điều khiển qua <b>USB</b>.</li>
+<li>Nguồn động cơ 24 V. Điện trở đo dòng (Rsense) trên module TMC2209 là 0.11 Ω.</li>
+</ul>
+
+<h2>3. Cấu trúc chương trình: các luồng chạy song song</h2>
+<p>ESP32-S3 có 2 nhân và chạy hệ điều hành thời gian thực <b>FreeRTOS</b>. Firmware chia việc thành 4 luồng, từ chậm đến nhanh:</p>
+<div class="layers">
+<div class="l1"><b>loop()</b>, chạy liên tục trên nhân 1: đọc gói tin USB, kiểm tra CRC, xử lý lệnh, gửi telemetry mỗi 33 ms (~30 Hz), kiểm tra driver mỗi 250 ms, in chẩn đoán mỗi 2 s, tắt van sau khi nhả.</div>
+<div class="l2"><b>MotorTask</b>, mỗi 5 ms, nhân 0, ưu tiên 3: thấy lệnh mới thì gọi <code>moveSynchronized()</code>. Ở chế độ AUTO thì chạy máy trạng thái waypoint.</div>
+<div class="l3"><b>ProfileTask</b>, mỗi 1 ms (1 kHz), nhân 0, ưu tiên 5: tính vận tốc từng khớp theo profile hình thang.</div>
+<div class="l4"><b>Ngắt timer onStepTimer()</b>, mỗi 25 µs (40 kHz): bật/tắt chân STEP, đếm vị trí <code>pos</code>.</div>
+</div>
+<p>Các luồng trao đổi dữ liệu qua biến chung: <code>target_angles[]</code> và cờ <code>new_command</code> (loop sang MotorTask);
+<code>target</code>, <code>vmax</code>, <code>accel</code> của từng <code>SoftStepper</code> (MotorTask sang ProfileTask); <code>rate_q16</code> (ProfileTask sang ngắt).
+Đoạn đọc/ghi chung được bảo vệ bằng <code>portENTER_CRITICAL(&amp;stepMux)</code> để hai luồng không ghi đè nhau.</p>
+<div class="key"><b>Vì sao tự viết bộ phát xung?</b> Ban đầu nhóm dùng thư viện FastAccelStepper. Trên ESP32-S3 với IDF 5.5, thư viện này lỗi: J1, J3 không phát xung, J6 chạy mãi sau lệnh STOP.
+Nhóm thay bằng lớp <code>SoftStepper</code> tự viết, chỉ dùng 1 timer phần cứng và ghi thẳng thanh ghi GPIO. Tên hàm giữ giống thư viện cũ (<code>moveTo</code>, <code>setSpeedInHz</code>…) nên phần còn lại không phải sửa.</div>
+
+<h2>4. Đổi góc khớp sang số bước</h2>
+<p class="f">steps_per_degree = (200 × MICROSTEPS × gear_ratio × dir_sign) / 360</p>
+<table>
+<tr><th>Khớp</th><th class="n">Vi bước</th><th class="n">Tỉ số truyền</th><th class="n">Chiều</th><th class="n">Bước/độ</th><th class="n">1 bước =</th><th class="n">Tốc độ tối đa</th><th class="n">Gia tốc</th></tr>
+<tr><td>J1</td><td class="n">8</td><td class="n">81</td><td class="n">−1</td><td class="n">360</td><td class="n">0.0028°</td><td class="n">4800 xung/s = 13.3 °/s</td><td class="n">8000 xung/s² = 22 °/s²</td></tr>
+<tr><td>J2</td><td class="n">8</td><td class="n">108</td><td class="n">+1</td><td class="n">480</td><td class="n">0.0021°</td><td class="n">20 °/s</td><td class="n">20 °/s²</td></tr>
+<tr><td>J3</td><td class="n">8</td><td class="n">81</td><td class="n">−1</td><td class="n">360</td><td class="n">0.0028°</td><td class="n">40 °/s</td><td class="n">60 °/s²</td></tr>
+<tr><td>J4</td><td class="n">16</td><td class="n">5.18</td><td class="n">−1</td><td class="n">46.06</td><td class="n">0.022°</td><td class="n">90 °/s</td><td class="n">180 °/s²</td></tr>
+<tr><td>J5</td><td class="n">16</td><td class="n">2.5</td><td class="n">−1</td><td class="n">22.22</td><td class="n">0.045°</td><td class="n">45 °/s</td><td class="n">90 °/s²</td></tr>
+<tr><td>J6</td><td class="n">16</td><td class="n">1</td><td class="n">+1</td><td class="n">8.89</td><td class="n">0.11°</td><td class="n">3000 xung/s = 337 °/s</td><td class="n">1800 xung/s² = 202 °/s²</td></tr>
+</table>
+<ul>
+<li><b>Ví dụ:</b> lệnh J3 = −10° cho ra −10 × (−360) = <b>+3600 bước</b>. Dấu "chiều" nằm sẵn trong bước/độ nên góc telemetry vẫn cùng dấu với góc lệnh.</li>
+<li>J2–J5 khai báo tốc độ bằng <b>độ/giây</b> (<code>JOINT_SPEED_DEG</code>, <code>JOINT_ACCEL_DEG</code>). Hàm <code>updateJointLimits()</code> đổi ra xung/s theo tỉ số đang dùng. J1 và J6 khai báo thẳng bằng xung (<code>JOINT_MAX_SPEED</code>).</li>
+<li>Trần phát xung: 18 000 xung/s cho mỗi khớp (0.45 × 40 kHz).</li>
+<li>Tỉ số truyền và chiều chỉnh được khi đang chạy, không cần nạp lại: lệnh <code>$K</code>, <code>$D</code> qua USB (mục 7.3).</li>
+</ul>
+
+<h2 class="pb">5. CHUYỂN ĐỘNG – trọng tâm</h2>
+<p>Đường đi của một lệnh, từ máy tính tới trục động cơ:</p>
+<div class="flow">
+<div><b>PC</b><br>gửi CMD_MOVE_PC<br>6 góc, ~28 lần/s</div><span>→</span>
+<div><b>loop()</b><br>kiểm CRC → <code>target_angles</code>, <code>new_command = true</code></div><span>→</span>
+<div><b>MotorTask</b> (5 ms)<br><code>moveSynchronized()</code>: đích bước + tốc độ từng khớp</div><span>→</span>
+<div><b>ProfileTask</b> (1 ms)<br>vận tốc hình thang → <code>rate_q16</code></div><span>→</span>
+<div><b>ISR</b> (25 µs)<br>cộng pha, tràn → 1 xung STEP, <code>pos ± 1</code></div>
+</div>
+
+<h3>5.1 Nhận lệnh</h3>
+<pre>else if (rx_packet.command_type == CMD_MOVE_PC && current_mode == MODE_PC) {
+  for (int i = 0; i < 6; i++) target_angles[i] = rx_packet.target_angles[i];
+  target_tool = rx_packet.tool_state;
+  new_command = true;                       <span class="c">// MotorTask sẽ xử lý trong ≤ 5 ms</span>
+}</pre>
+<p>PC gửi lặp lại khoảng 28 lần/giây khi kéo slider, nên đích có thể đổi <b>trong lúc robot đang chạy</b>.
+Thiết kế bên dưới xử lý được việc này: chỉ cần thay đích, profile tự điều chỉnh mượt mà, không phải dừng.</p>
+
+<h3>5.2 moveSynchronized(): đồng bộ các khớp</h3>
+<pre>for (int i = 0; i < 6; i++) {
+  float ang = (j2_locked && i == 1) ? j2_lock_deg : target_ang[i];   <span class="c">// (1) J2 khóa: bỏ qua lệnh J2</span>
+  if (i == 2) ang = constrain(ang, J3_MIN_DEG, J3_MAX_DEG);          <span class="c">// (2) giới hạn mềm J3 [-220, 20]</span>
+  target_steps[i] = (int32_t)round(ang * steps_per_degree[i]);      <span class="c">// (3) vị trí TUYỆT ĐỐI (bước)</span>
+  delta_steps[i]  = abs(target_steps[i] - steppers[i]->getCurrentPosition());
+  uint32_t deadband = (gear_ratio[i] <= 1.5f) ? 1 : 2;               <span class="c">// (4) dải chết chống rung</span>
+  if (delta_steps[i] <= deadband) delta_steps[i] = 0;
+}
+float t_sync = max_i( delta_steps[i] / joint_max_speed[i] );         <span class="c">// (5) thời gian của khớp chậm nhất</span>
+for (int i = 0; i < 6; i++) if (delta_steps[i] > 0) {
+  int32_t sync_speed = delta_steps[i] / t_sync;                       <span class="c">// (6) tốc độ để về đích cùng lúc</span>
+  if (sync_speed > joint_max_speed[i]) sync_speed = joint_max_speed[i];
+  if (sync_speed < 150) sync_speed = 150;                             <span class="c">// (7) tối thiểu 150 xung/s</span>
+  steppers[i]->setSpeedInHz(sync_speed);
+  steppers[i]->setAcceleration(joint_max_accel[i]);
+  steppers[i]->moveTo(target_steps[i]);                               <span class="c">// (8) chỉ đặt đích, KHÔNG chờ</span>
+}</pre>
+<ol>
+<li><b>An toàn trước tiên:</b> J2 luôn bị thay bằng góc khóa (0°). J3 bị kẹp trong giới hạn. Dù PC gửi sai, firmware vẫn chặn.</li>
+<li><b>Vị trí tuyệt đối:</b> đích là số bước tính từ lúc "Lưu Gốc", không phải "đi thêm X bước". Sai số làm tròn vì thế không cộng dồn qua nhiều lệnh.</li>
+<li><b>Dải chết</b> 1–2 bước: lệnh lệch rất nhỏ so với vị trí hiện tại thì bỏ qua, tránh động cơ "rung tại chỗ".</li>
+<li><b>Đồng bộ thời gian:</b> khớp nào cần lâu nhất ở tốc độ tối đa thì quyết định t<sub>sync</sub>. Các khớp khác chạy chậm lại cho tương ứng.</li>
+</ol>
+<div class="box"><b>Ví dụ: HOME [0, 0, −10, 0, −10, 0] sang thùng Đồng bằng [68.59, 0, −15.14, 0, −14.47, 0]</b>
+<table>
+<tr><th>Khớp</th><th class="n">Δ góc</th><th class="n">Δ bước</th><th class="n">v<sub>max</sub> (xung/s)</th><th class="n">Thời gian riêng</th><th class="n">Tốc độ đặt</th></tr>
+<tr><td>J1</td><td class="n">68.59°</td><td class="n">24 692</td><td class="n">4800</td><td class="n"><b>5.14 s</b></td><td class="n">4800</td></tr>
+<tr><td>J3</td><td class="n">−5.14°</td><td class="n">1850</td><td class="n">14 400</td><td class="n">0.13 s</td><td class="n">1850 / 5.14 = 360</td></tr>
+<tr><td>J5</td><td class="n">−4.47°</td><td class="n">100</td><td class="n">1000</td><td class="n">0.10 s</td><td class="n">19 → nâng lên <b>150</b></td></tr>
+</table>
+<p>J1 là khớp chậm nhất, t<sub>sync</sub> = 5.14 s. J3 tự giảm xuống 360 xung/s để về đích cùng J1. J5 cần ≈ 19 xung/s nhưng bị nâng lên mức tối thiểu 150, nên <b>về đích sớm</b> (khoảng 0.7 s), như thấy ở Hình 1.</p></div>
+<img src="hinh_dong_bo_khop.png" style="width:82%">
+<p class="cap">Hình 1. Mô phỏng chuyển động HOME sang Đồng bằng. J1 và J3 gần như cùng về đích. J5 về sớm do tốc độ tối thiểu 150 xung/s.</p>
+<div class="key"><b>Lưu ý:</b> đây là đồng bộ "gần đúng". Thời gian tăng tốc và giảm tốc mỗi khớp khác nhau (gia tốc riêng), nên các khớp không tới đích đúng cùng một mili giây.
+Đường đi của đầu hút giữa hai điểm là <b>đường cong</b> (nội suy trong không gian khớp), không phải đường thẳng.</div>
+
+<h3 class="pb">5.3 ProfileTask: profile vận tốc hình thang (1 kHz)</h3>
+<p>Mỗi mili giây, với từng khớp, ProfileTask tính lại vận tốc:</p>
+<pre>int32_t d = s.target - s.pos;                       <span class="c">// số bước còn lại (có dấu)</span>
+float dv = a * dt;                                  <span class="c">// lượng tăng/giảm vận tốc tối đa trong 1 ms</span>
+float v_brake = sqrtf(2.0f * a * abs(d));           <span class="c">// vận tốc lớn nhất vẫn phanh kịp trước đích</span>
+float v_des = sign(d) * min(vmax, v_brake);         <span class="c">// vận tốc mong muốn</span>
+if (v_des > v + dv) v += dv;                        <span class="c">// tăng tốc với gia tốc a</span>
+else if (v_des < v - dv) v -= dv;                   <span class="c">// giảm tốc với gia tốc a</span>
+else v = v_des;
+if (d == 0 && fabsf(v) <= 2*dv) v = 0;              <span class="c">// tới đích thì dừng hẳn</span>
+s.rate_q16 = fabsf(v) * (65536 / 40000);            <span class="c">// chuyển cho ngắt phát xung</span></pre>
+<p><b>Ý nghĩa của √(2·a·d):</b> từ công thức chuyển động biến đổi đều v² = 2·a·s. Nếu còn d bước và phanh với gia tốc a, vận tốc lớn nhất cho phép là √(2ad).
+Đi nhanh hơn thì không dừng kịp, sẽ vượt đích. Kết quả là 3 giai đoạn:</p>
+<ul>
+<li><b>Tăng tốc</b>: v tăng dần đều, tối đa a·1 ms mỗi chu kỳ.</li>
+<li><b>Chạy đều</b>: v = v<sub>max</sub> (khi quãng đường đủ dài).</li>
+<li><b>Giảm tốc</b>: khi √(2ad) nhỏ hơn v<sub>max</sub>, vận tốc bám theo đường cong phanh và về 0 đúng tại đích.</li>
+</ul>
+<p>Quãng đường ngắn thì không kịp đạt v<sub>max</sub>, profile thành <b>hình tam giác</b>.</p>
+<img src="hinh_profile_hinh_thang.png" style="width:96%">
+<p class="cap">Hình 2. Vận tốc J1 theo thời gian (mô phỏng đúng thuật toán firmware). Trái: quay 68.6°, có đoạn chạy đều. Phải: quay 3°, chỉ tăng rồi giảm.</p>
+<p><b>Vì sao không cho động cơ chạy ngay tốc độ tối đa?</b> Động cơ bước có quán tính. Đổi vận tốc đột ngột cần mô-men rất lớn, vượt khả năng thì <b>mất bước</b>.
+Riêng J2, cú giật còn có thể đứt đai, vì vậy gia tốc J2 rất nhỏ (20 °/s²).</p>
+<p><b>Đổi chiều an toàn:</b> khi cần đảo chiều, ProfileTask đưa v về 0, ngừng phát xung 1 chu kỳ, đổi chân DIR, chờ thêm 1 ms rồi mới phát xung theo chiều mới.
+Nhờ vậy driver không bao giờ nhận xung STEP lúc chân DIR đang thay đổi.</p>
+<p><b>Đổi đích giữa chừng:</b> ProfileTask chỉ đọc <code>target</code> mới và tính lại v<sub>des</sub>. Vận tốc vẫn chỉ đổi tối đa a·dt mỗi ms, nên không bao giờ giật.</p>
+
+<h3>5.4 Ngắt timer: phát xung bằng bộ tích lũy pha (DDA)</h3>
+<pre>void IRAM_ATTR onStepTimer() {                  <span class="c">// gọi mỗi 25 µs</span>
+  for (int i = 0; i < 6; i++) {
+    if (s.step_high) { hạ chân STEP; continue; }  <span class="c">// xung rộng đúng 1 tick = 25 µs</span>
+    uint32_t ph = s.phase + s.rate_q16;          <span class="c">// cộng "vận tốc" vào pha</span>
+    if (ph >= 65536) {                           <span class="c">// tràn pha → đến lúc phát 1 bước</span>
+      ph -= 65536;  s.pos += s.dir;  nâng chân STEP;
+    }
+    s.phase = ph;
+  }
+  REG_WRITE(GPIO_OUT_W1TS_REG, set0); ...          <span class="c">// bật/tắt cả 6 chân trong 1 lệnh ghi thanh ghi</span>
+}</pre>
+<ul>
+<li><code>rate_q16</code> = (số bước mỗi tick) × 65536, dạng số cố định Q16 (16 bit phần lẻ). Ví dụ 5000 xung/s: 5000 / 40 000 = 0.125 bước/tick, rate_q16 = 8192. Cứ 8 tick tràn pha 1 lần, ra 1 xung mỗi 200 µs.</li>
+<li>Ngắt chỉ cộng số nguyên, không dùng số thực, không gọi hàm chậm. Hàm nằm trong RAM (<code>IRAM_ATTR</code>) để chạy nhanh và ổn định.</li>
+<li><code>pos</code> chính là <b>vị trí hiện tại</b> (bước). Đây là nguồn duy nhất để biết robot "đang ở đâu".</li>
+<li>Xung rộng 25 µs, nhiều hơn rất nhiều so với mức tối thiểu 100 ns của TMC2209. Có 1 tick cao, 1 tick thấp, nên tần số tối đa lý thuyết là 20 kHz; code giới hạn 18 kHz.</li>
+</ul>
+<img src="hinh_dda_xung.png" style="width:86%">
+<p class="cap">Hình 3. Dạng sóng chân STEP do bộ DDA tạo ra.</p>
+
+<h3>5.5 Dừng, Lưu Gốc và telemetry</h3>
+<ul>
+<li><b>STOP</b> (<code>CMD_STOP</code>): gọi <code>forceStopAndNewPosition(pos)</code> cho mọi khớp. Lệnh này cắt xung ngay lập tức (không giảm tốc), đặt đích = vị trí hiện tại, rồi tắt giác hút. Đây là dừng khẩn cấp bằng phần mềm.</li>
+<li><b>Lưu Gốc</b> (<code>CMD_SET_ZERO</code>): đặt <code>pos = 0</code> cho cả 6 khớp và lưu cờ <code>is_calib</code> vào Flash. Từ đó, góc 0 là tư thế robot lúc bấm.
+<b>Lưu ý:</b> lần bật nguồn sau, firmware coi vị trí lúc bật là 0°. Vì vậy phải tắt máy khi robot đang ở đúng tư thế gốc.</li>
+<li><b>Telemetry</b> mỗi 33 ms: <span class="mono">actual_angles[i] = pos / steps_per_degree</span>. Đây là "góc đã ra lệnh và đã phát xung", không phải góc đo thật.</li>
+<li>PC chờ robot tới đích bằng cách so telemetry với góc lệnh (sai lệch ≤ 1.5°).</li>
+</ul>
+
+<h2 class="pb">6. Cấu hình driver TMC2209 và dòng điện</h2>
+<pre>void configureDriver(int i) {
+  drivers[i]->toff(4);  drivers[i]->blank_time(24);     <span class="c">// thông số chopper cơ bản</span>
+  drivers[i]->I_scale_analog(false);                   <span class="c">// bỏ biến trở VREF: dòng chỉ do firmware đặt</span>
+  drivers[i]->rms_current(motor_current[i], HOLD_MULT[i]); <span class="c">// dòng chạy + tỉ lệ dòng giữ</span>
+  drivers[i]->iholddelay(4); drivers[i]->TPOWERDOWN(40);   <span class="c">// hạ dòng giữ từ từ, sau ≈ 0.9 s</span>
+  drivers[i]->microsteps(MICROSTEPS_J[i]); drivers[i]->mstep_reg_select(true);
+  drivers[i]->pdn_disable(true);  drivers[i]->en_spreadCycle(true);  <span class="c">// spreadCycle: mô-men ổn định</span>
+}</pre>
+<table>
+<tr><th>Khớp</th><th class="n">Dòng chạy</th><th class="n">Hệ số giữ</th><th>Lý do</th></tr>
+<tr><td>J1</td><td class="n">1500 mA</td><td class="n">0.5</td><td>Xoay ngang, không chịu trọng lực</td></tr>
+<tr><td>J2</td><td class="n">500 mA (trần 700)</td><td class="n">0.8</td><td><b>Bảo vệ đai</b> 240-2GT-6: lực đai ≈ 0.72 N/mA, nên 500 mA cho khoảng 360 N. Đai từng đứt ở 1770 mA.</td></tr>
+<tr><td>J3</td><td class="n">1770 mA</td><td class="n">0.8</td><td>Nâng cả cẳng tay, dùng mức tối đa của module (CS = 31)</td></tr>
+<tr><td>J4–J6</td><td class="n">400 / 1400 / 900</td><td class="n">1.0</td><td>Giữ 100 % dòng để dây bơm hút không kéo xoay cổ tay (<code>WRIST_HOLD_LOCK 1</code>)</td></tr>
+</table>
+<p><b>Giám sát driver:</b> mỗi 250 ms, firmware đọc thanh ghi <code>DRV_STATUS</code> và <code>GSTAT</code> của 1 driver (xoay vòng cả 6). Nó báo các lỗi quá nhiệt, chạm mass, hở cuộn.
+Nếu driver vừa bị reset (mất hoặc sụt nguồn 24 V) thì firmware tự cấu hình lại và cảnh báo "vị trí có thể đã lệch".
+Lúc khởi động, <code>setupTmcUartBus()</code> còn tự dò xem chân TX/RX có bị hàn ngược không.</p>
+
+<h2>7. Giao tiếp với máy tính</h2>
+<h3>7.1 Gói tin nhị phân (30 byte, little-endian)</h3>
+<table>
+<tr><th>Trường</th><th>Kiểu</th><th>Lệnh PC → ESP32</th><th>Phản hồi ESP32 → PC</th></tr>
+<tr><td>header</td><td>uint16</td><td>0xAA55 (byte gửi: 55 AA)</td><td>0x55AA</td></tr>
+<tr><td>byte 2</td><td>uint8</td><td>command_type: 0 STOP, 1 MOVE_PC, 2 REC_WP, 3 PLAY_AUTO, 4 TOOL_ONLY, 5 SET_ZERO</td><td>robot_mode (bit 7 = đã Lưu Gốc)</td></tr>
+<tr><td>byte 3</td><td>uint8</td><td>tool_state: 0 TẮT, 1 HÚT, 2 NHẢ</td><td>trạng thái giác hút</td></tr>
+<tr><td>6 góc</td><td>6 × float32</td><td>góc đích (độ)</td><td>góc "thực" (độ)</td></tr>
+<tr><td>crc16</td><td>uint16</td><td colspan="2">CRC16-MODBUS của 28 byte đầu (đa thức 0xA001, khởi tạo 0xFFFF)</td></tr>
+</table>
+<p>Phía Python: <code>struct.pack('&lt;HBB6f', ...)</code> rồi nối CRC (<code>communication.py</code>).</p>
+<h3>7.2 Cách loop() đọc gói từ dòng byte USB</h3>
+<p>USB gửi một dòng byte liên tục, không có ranh giới gói. Firmware dùng máy trạng thái:</p>
+<ol>
+<li>Chờ byte <code>0x55</code>, rồi <code>0xAA</code> (header).</li>
+<li>Gom đủ 30 byte, tính CRC. Khớp thì xử lý lệnh.</li>
+<li>Sai CRC thì tìm cặp <code>55 AA</code> kế tiếp trong bộ đệm để "bắt nhịp" lại, không vứt hết.</li>
+<li>Ngắt quãng quá 100 ms giữa hai byte thì xóa bộ đệm.</li>
+</ol>
+<p>Mỗi 2 s firmware in dòng <code>[DIAG] rx_ok=… crc_err=…</code> để biết đường truyền có lỗi không.</p>
+<h3>7.3 Lệnh chữ qua Serial Monitor (115200 baud)</h3>
+<table>
+<tr><th>Lệnh</th><th>Tác dụng</th></tr>
+<tr><td><code>$P</code></td><td>In tỉ số truyền, chiều quay, dòng đang dùng</td></tr>
+<tr><td><code>$K &lt;khớp&gt; &lt;tỉ số&gt;</code></td><td>Đặt tỉ số truyền. Ví dụ <code>$K 1 81</code>. Góc đang báo được giữ nguyên.</td></tr>
+<tr><td><code>$D &lt;khớp&gt; &lt;1|-1&gt;</code></td><td>Đặt chiều quay</td></tr>
+<tr><td><code>$I &lt;khớp&gt; &lt;mA&gt;</code></td><td>Đổi dòng chạy ngay lập tức (300–1770 mA; J2 tối đa 700)</td></tr>
+<tr><td><code>$S</code> / <code>$R</code></td><td>Lưu vào Flash / xóa hiệu chỉnh, về mặc định</td></tr>
+<tr><td><code>?</code></td><td>In trạng thái 6 driver</td></tr>
+</table>
+
+<h2 class="pb">8. Giác hút, chế độ AUTO, bộ nhớ Flash</h2>
+<h3>8.1 Giác hút (executeTool)</h3>
+<ul>
+<li><b>HÚT:</b> đóng van, chờ 20 ms, bật bơm.</li>
+<li><b>NHẢ:</b> tắt bơm, chờ 20 ms, mở van xả khí. Sau 600 ms (<code>VALVE_RELEASE_MS</code>), <code>serviceToolTimer()</code> tự tắt van để cuộn van không nóng.</li>
+<li>Gói MOVE lặp lại cùng trạng thái thì bỏ qua (<code>last_cmd_tool</code>), tránh kích van liên tục.</li>
+</ul>
+<h3>8.2 Chế độ AUTO trong firmware (máy trạng thái)</h3>
+<p>Firmware có thể lưu tới 20 waypoint vào Flash (<code>CMD_REC_WP</code>) và tự phát lại (<code>CMD_PLAY_AUTO</code>):</p>
+<div class="flow"><div><b>IDLE</b><br>moveSynchronized(waypoint)</div><span>→</span><div><b>RUNNING</b><br>chờ mọi khớp dừng (<code>isRunning</code>)</div><span>→</span><div><b>DELAY_WAIT</b><br>bật/tắt giác hút, chờ 1 s</div><span>→</span><div>waypoint kế, lặp vòng</div></div>
+<p>Khi đang AUTO, lệnh MOVE từ PC bị bỏ qua cho tới khi nhận STOP. Hiện tại GUI dùng chế độ <b>Record phía máy tính</b> (lưu JSON, chờ telemetry) cho linh hoạt hơn. Chế độ AUTO của firmware vẫn còn để dự phòng.</p>
+<h3>8.3 Bộ nhớ Flash (Preferences / NVS, namespace "robot_arm")</h3>
+<table>
+<tr><th>Khóa</th><th>Nội dung</th></tr>
+<tr><td><code>is_calib</code></td><td>Đã Lưu Gốc hay chưa</td></tr>
+<tr><td><code>cal_v1</code></td><td>6 tỉ số truyền + 6 chiều quay đã hiệu chỉnh</td></tr>
+<tr><td><code>cur_v1</code></td><td>6 dòng chạy</td></tr>
+<tr><td><code>num_wp</code>, <code>sequence</code></td><td>Waypoint chế độ AUTO</td></tr>
+</table>
+<p><code>loadFromFlash()</code> kiểm tra giá trị đọc ra có hợp lệ không (tỉ số 0.2–500, dòng trong giới hạn, J2 không vượt trần…). Dữ liệu hỏng hoặc cũ thì quay về mặc định.</p>
+
+<h2>9. Biên dịch, nạp và quy trình an toàn</h2>
+<ul>
+<li>Board: <b>ESP32S3 Dev Module</b> (<code>esp32:esp32:esp32s3</code>, ESP32 Arduino core 3.x). Thư viện: <b>TMCStepper</b>, Ethernet (đang tắt), Preferences (có sẵn).</li>
+<li>Biên dịch bằng Arduino IDE, hoặc arduino-cli:
+<pre>arduino-cli compile --fqbn esp32:esp32:esp32s3 --build-path .tmp\fw_build --export-binaries robotarmver2</pre></li>
+<li>Các bản đã biên dịch được cất trong <code>robotarmver2/firmware_xuat/&lt;ngày_mô tả&gt;/</code>. Bản mới nhất là <code>2026-11-24c_home_that_J2_cui_khoa_J4_J6_giu</code>, <b>chưa nạp</b> lên robot.</li>
+</ul>
+<div class="warn"><b>Quy trình an toàn khi nạp và chạy lần đầu</b>
+<ol>
+<li>Đặt robot đúng <b>tư thế gốc</b>, để khu vực xung quanh trống, tay sẵn sàng ở công tắc nguồn 24 V.</li>
+<li>Nạp firmware, mở Serial Monitor 115200 và đọc các dòng <code>[DIAG]</code>: 6 driver phải báo "OK", vi bước đọc lại đúng 8/8/8/16/16/16.</li>
+<li>Bấm "Lưu Gốc" trên GUI. Thử từng khớp với góc nhỏ (±5°), xem chiều quay có khớp digital twin không. Sai chiều thì dùng <code>$D</code> rồi <code>$S</code>.</li>
+<li>Sờ vỏ động cơ cổ tay sau 10 phút. Nóng quá 70 °C thì hạ dòng bằng <code>$I</code>.</li>
+<li>Không sửa <code>J2_HARD_LOCK</code>, <code>J2_CURRENT_MAX_MA</code> hay <code>J3_MIN/MAX_DEG</code> khi chưa hiểu rõ. Đây là các lớp bảo vệ đai và chống va chạm.</li>
+</ol></div>
+
+<h2 class="pb">10. Lỗi thường gặp và cách chẩn đoán</h2>
+<table>
+<tr><th style="width:28%">Hiện tượng</th><th>Nguyên nhân có thể</th><th>Cách kiểm tra / xử lý</th></tr>
+<tr><td>Robot thấp dần sau mỗi lần gắp</td><td>Mất bước (tải nặng, gia tốc cao), đai trượt</td><td>Giảm gia tốc/tốc độ khớp đó, tăng dòng trong giới hạn, căng đai. Về lâu dài: thêm encoder hoặc công tắc homing.</td></tr>
+<tr><td>Khớp quay sai góc (gấp/chia vài lần)</td><td>Tỉ số truyền sai, hoặc UART lỗi nên vi bước rơi về mặc định MS1/MS2</td><td>Gõ <code>?</code> và đọc <code>[DIAG]</code> vi bước. Đo góc thật rồi chỉnh <code>$K</code>.</td></tr>
+<tr><td>Khớp quay ngược twin</td><td>Đấu dây cuộn khác chiều</td><td><code>$D &lt;khớp&gt; -1</code>, <code>$S</code></td></tr>
+<tr><td>Driver "KHONG TRA LOI UART"</td><td>Chưa cấp 24 V, thiếu điện trở 1 kΩ, đảo TX/RX, sai địa chỉ</td><td>Đọc thông báo <code>[DIAG] UART…</code> lúc khởi động (có tự dò chiều chân)</td></tr>
+<tr><td>Kéo slider mà robot không chạy</td><td>Đang ở MODE_AUTO, sai CRC, sai cổng COM</td><td>Xem <code>move_bo_qua</code> và <code>crc_err</code> trong dòng chẩn đoán. Gửi STOP để về MODE_PC.</td></tr>
+<tr><td>Động cơ rung, kêu mà không quay</td><td>Tốc độ quá cao so với mô-men, đấu nhầm cặp cuộn (cờ HO_CUON)</td><td>Hạ <code>JOINT_SPEED_DEG</code>, kiểm tra cờ <code>[DRV]</code></td></tr>
+<tr><td>Tay rơi đột ngột</td><td>Driver quá nhiệt tự ngắt, sụt nguồn</td><td>Cờ <code>QUA_NHIET</code> và <code>GSTAT</code>. Thêm tản nhiệt và quạt, hạ dòng.</td></tr>
+</table>
+
+<h2 class="qa">11. Câu hỏi vấn đáp và gợi ý trả lời</h2>
+<div class="qa">
+<h3>H1. Trình bày ngắn firmware của nhóm.</h3>
+<div class="say">"Firmware chạy trên ESP32-S3 với FreeRTOS, điều khiển 6 động cơ bước qua driver TMC2209. Máy tính gửi 6 góc khớp qua USB, gói tin có CRC16.
+Firmware đổi góc ra số bước tuyệt đối và tính tốc độ từng khớp để các khớp về đích cùng lúc. Một task 1 kHz tạo profile vận tốc hình thang để không mất bước,
+và một ngắt timer 40 kHz phát xung STEP bằng bộ tích lũy pha. Firmware còn cấu hình dòng TMC2209 qua UART, giám sát lỗi driver, khóa J2 và giới hạn J3 để bảo vệ cơ khí."</div>
+<h3>H2. Tại sao phải có tăng/giảm tốc?</h3>
+<p>Động cơ bước có quán tính. Đổi tốc độ đột ngột cần mô-men vượt khả năng thì mất bước, và vì chạy vòng hở nên không phát hiện được. Profile hình thang giới hạn gia tốc, nên mô-men cần thiết luôn trong khả năng của động cơ.</p>
+<h3>H3. Công thức √(2ad) lấy ở đâu?</h3>
+<p>Từ v² = v₀² + 2as với v cuối = 0: muốn dừng trong d bước với gia tốc a thì vận tốc hiện tại không được vượt √(2ad).</p>
+<h3>H4. Làm sao 6 khớp tới đích cùng lúc?</h3>
+<p>Tính t<sub>sync</sub> = max(Δbước / v<sub>max</sub>) của khớp chậm nhất, rồi đặt tốc độ mỗi khớp = Δbước / t<sub>sync</sub>.</p>
+<h3>H5. Vì sao dùng ngắt timer mà không dùng delay() để phát xung?</h3>
+<p>delay() chặn cả chương trình và chỉ chạy được 1 động cơ tại một thời điểm. Ngắt timer chạy đều 40 kHz độc lập với code chính, phát xung cho cả 6 khớp cùng lúc với thời gian chính xác.</p>
+<h3>H6. FreeRTOS dùng để làm gì?</h3>
+<p>Chia việc thành các task có chu kỳ và độ ưu tiên riêng. ProfileTask cần đúng 1 ms nên có ưu tiên cao. Nhận gói tin và gửi telemetry ở loop() không làm chậm việc phát xung.</p>
+<h3>H7. Robot biết vị trí bằng cách nào?</h3>
+<p>Đếm xung đã phát (<code>pos</code>) từ lúc Lưu Gốc. Đây là vòng hở, mất bước thì sai. Hướng phát triển: encoder AS5600/MT6701 hoặc động cơ servo bước vòng kín.</p>
+<h3>H8. CRC16 để làm gì?</h3>
+<p>Phát hiện gói tin bị lỗi trên đường truyền. Gói sai CRC bị bỏ, nên robot không chạy tới một góc rác.</p>
+<h3>H9. Vì sao J2 bị khóa và dòng J2 thấp?</h3>
+<p>Đai J2 nằm sau hộp số 1:27, nên lực trên đai rất lớn và đai đã từng đứt. Firmware khóa J2 tại 0° (bỏ qua lệnh J2), giới hạn dòng ≤ 700 mA (lực đai ≈ 500 N). Khi kẹt, động cơ trượt bước trước khi đai đứt.</p>
+<h3>H10. Microstep 8 và 16 khác gì? Sao J1–J3 dùng 8?</h3>
+<p>J1–J3 đã có tỉ số 81–108 nên độ phân giải dư (0.002–0.003°). Dùng 8 vi bước để giảm một nửa số xung cần phát, nhờ đó tốc độ khớp cao hơn trong giới hạn 18 kHz. J4–J6 tỉ số nhỏ nên dùng 16 cho mịn.</p>
+<h3>H11. Nhấn STOP thì chuyện gì xảy ra?</h3>
+<p>Mọi khớp cắt xung ngay, đích = vị trí hiện tại, bơm và van tắt, chuyển về MODE_PC. Driver vẫn giữ dòng nên tay không rơi.</p>
+</div>
+
+<h2>12. Bảng tra hàm</h2>
+<table>
+<tr><th style="width:30%">Hàm / biến</th><th>Chức năng</th></tr>
+<tr><td><code>setup()</code></td><td>Dò UART, cấu hình 6 driver, đọc Flash, tính bước/độ, khởi động timer 40 kHz, ProfileTask, MotorTask</td></tr>
+<tr><td><code>loop()</code></td><td>Đọc gói USB, gửi telemetry 30 Hz, giám sát driver, chẩn đoán</td></tr>
+<tr><td><code>processRobotCommand()</code></td><td>Phân loại lệnh STOP / MOVE / SET_ZERO / AUTO / TOOL</td></tr>
+<tr><td><code>MotorTask()</code></td><td>Mỗi 5 ms: lệnh mới thì <code>moveSynchronized</code>; máy trạng thái AUTO</td></tr>
+<tr><td><code>moveSynchronized()</code></td><td>Khóa J2, kẹp J3, góc ra bước, dải chết, đồng bộ thời gian, đặt đích</td></tr>
+<tr><td><code>ProfileTask()</code></td><td>1 kHz: profile hình thang, đổi chiều an toàn, tính <code>rate_q16</code></td></tr>
+<tr><td><code>onStepTimer()</code></td><td>Ngắt 40 kHz: DDA phát xung STEP, cập nhật <code>pos</code></td></tr>
+<tr><td><code>SoftStepper</code></td><td>Lớp động cơ: <code>moveTo</code>, <code>setSpeedInHz</code>, <code>setAcceleration</code>, <code>forceStopAndNewPosition</code>, <code>isRunning</code></td></tr>
+<tr><td><code>updateJointLimits()</code></td><td>Đổi tốc độ/gia tốc từ °/s sang xung/s</td></tr>
+<tr><td><code>configureDriver()</code>, <code>checkDriver()</code></td><td>Cấu hình và giám sát TMC2209</td></tr>
+<tr><td><code>handleCalLine()</code>, <code>applyCal()</code></td><td>Lệnh chữ <code>$P $K $D $I $S $R</code></td></tr>
+<tr><td><code>executeTool()</code>, <code>serviceToolTimer()</code></td><td>Bơm và van</td></tr>
+<tr><td><code>loadFromFlash()</code>, <code>saveToFlash()</code></td><td>Lưu/đọc hiệu chỉnh, dòng, waypoint</td></tr>
+<tr><td><code>buildFeedbackPacket()</code>, <code>calc_crc16()</code></td><td>Telemetry và CRC</td></tr>
+</table>
+<p class="sub" style="margin-top:12px">Tham khảo: TMC2209 Datasheet (Trinamic/ADI); ESP32-S3 Technical Reference Manual (GPIO, Timer); FreeRTOS Reference Manual;
+D. Austin, "Generate stepper-motor speed profiles in real time", Embedded Systems Programming (2005).</p>
+</body>
+</html>
